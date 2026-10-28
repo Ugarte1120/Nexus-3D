@@ -8,6 +8,7 @@ export default defineConfig({
   },
   datasource: {
     url:
+      process.env.DIRECT_URL ??
       process.env.DATABASE_URL ??
       "postgresql://nexus:nexus@localhost:5432/nexus3d",
   },

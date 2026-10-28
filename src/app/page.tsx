@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { logout } from "./actions/auth";
 
 const navigation = [
   { label: "Inicio", shortLabel: "IN", active: true },
@@ -120,6 +121,14 @@ export default function Home() {
               <div className="grid size-10 place-items-center rounded-full bg-brand-100 text-sm font-bold text-brand-800">
                 N3
               </div>
+              <form action={logout}>
+                <button
+                  type="submit"
+                  className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-muted transition hover:border-brand-300 hover:bg-brand-50 hover:text-brand-800"
+                >
+                  Salir
+                </button>
+              </form>
             </div>
           </div>
         </header>

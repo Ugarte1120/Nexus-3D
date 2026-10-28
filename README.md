@@ -29,6 +29,7 @@ workflows are introduced.
 | Styling | Tailwind CSS 4 plus semantic Nexus design tokens. |
 | Persistence | PostgreSQL with Prisma ORM and versioned migrations. |
 | Deployment | Private hosted web application for desktop and mobile access. |
+| Authentication | Supabase Auth with server-verified sessions and no public signup UI. |
 | Scope | One business; no SaaS tenancy or module marketplace. |
 | Delivery | Incremental work units with verification in each unit. |
 | Brand source | Files in `Logos nexus/` remain the untouched originals. |
@@ -44,8 +45,10 @@ Runtime-ready copies of selected brand assets live in `public/brand/`.
 - PostgreSQL schema for business settings, technologies, printers, and inventory.
 - Tested pricing calculation for production cost, failure reserve, commission,
   and target margin.
+- Private Supabase login, verified server sessions, and logout.
 
 The initial persistence model covers business settings, printer technologies,
 printers, materials, and auditable inventory movements. Copy `.env.example` to a
-local secret file and provide `DATABASE_URL` before connecting to PostgreSQL.
-Authentication and interactive workflows remain separate delivery units.
+local secret file and provide the Supabase public configuration, `DATABASE_URL`,
+and `DIRECT_URL` before connecting to the hosted services. Public user signup is
+not exposed by the application.
