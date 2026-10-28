@@ -17,6 +17,7 @@ workflows are introduced.
 | --- | --- |
 | `npm run lint` | Check Next.js and TypeScript lint rules. |
 | `npm run typecheck` | Verify TypeScript without emitting files. |
+| `npm test` | Run domain unit tests once. |
 | `npm run build` | Produce and validate the production bundle. |
 | `npm audit` | Check installed dependencies for known vulnerabilities. |
 
@@ -26,6 +27,8 @@ workflows are introduced.
 | --- | --- |
 | Application | Next.js App Router with strict TypeScript. |
 | Styling | Tailwind CSS 4 plus semantic Nexus design tokens. |
+| Persistence | PostgreSQL with Prisma ORM and versioned migrations. |
+| Deployment | Private hosted web application for desktop and mobile access. |
 | Scope | One business; no SaaS tenancy or module marketplace. |
 | Delivery | Incremental work units with verification in each unit. |
 | Brand source | Files in `Logos nexus/` remain the untouched originals. |
@@ -38,7 +41,11 @@ Runtime-ready copies of selected brand assets live in `public/brand/`.
 - Empty-state operational summary.
 - Guided setup sequence for a new workshop.
 - Placeholder navigation for the planned modules.
+- PostgreSQL schema for business settings, technologies, printers, and inventory.
+- Tested pricing calculation for production cost, failure reserve, commission,
+  and target margin.
 
-Persistence, authentication, and interactive workflows are intentionally out of
-scope for this foundation unit. They will be added after the domain model and
-deployment requirements are fixed.
+The initial persistence model covers business settings, printer technologies,
+printers, materials, and auditable inventory movements. Copy `.env.example` to a
+local secret file and provide `DATABASE_URL` before connecting to PostgreSQL.
+Authentication and interactive workflows remain separate delivery units.
