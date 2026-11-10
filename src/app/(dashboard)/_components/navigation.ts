@@ -31,6 +31,13 @@ export const navigationItems: readonly NavigationItem[] = [
   { href: "/usuarios", label: "Usuarios", icon: Users },
 ];
 
+export const mobileNavigationItems: readonly NavigationItem[] = [
+  { href: "/", label: "Inicio", icon: House },
+  { href: "/calculadora", label: "Calcular", icon: Calculator },
+  { href: "/catalogo", label: "Productos", icon: PackageSearch },
+  { href: "/pedidos", label: "Pedidos", icon: ClipboardList },
+];
+
 export function isNavigationItemActive(pathname: string, href: string) {
   if (href === "/") {
     return pathname === href;

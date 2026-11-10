@@ -1,19 +1,40 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { ThemeSelect } from "@/app/_components/theme-control";
+import { ArrowDown, Sparkles } from "lucide-react";
 import { getPrisma } from "@/db/client";
 import { getPrimaryBusiness } from "@/db/primary-business";
 import { formatMoney } from "@/domain/operations/format";
+import { CatalogHeader } from "./_components/catalog-header";
+import { CatalogBrowser } from "./_components/catalog-browser";
 
-export const metadata: Metadata = { title: "Productos | Nexus 3D", description: "Explora productos fabricados por Nexus 3D y solicita una cotización personalizada." };
+export const metadata: Metadata = { title: "Productos", description: "Descubre productos impresos en 3D, encuentra tu favorito y solicita una cotización personalizada con Nexus 3D." };
 
-export default async function PublicProductsPage(){
-  const business=await getPrimaryBusiness();
-  const products=business?await getPrisma().product.findMany({where:{businessId:business.id,isActive:true,isPublished:true},include:{images:{orderBy:{position:"asc"},take:1}},orderBy:[{category:"asc"},{name:"asc"}]}):[];
-  return <main className="min-h-screen bg-canvas"><header className="border-b border-line bg-surface"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-5 py-5 md:px-8"><Link href="/productos" className="text-xl font-extrabold text-brand-950">Nexus 3D</Link><span className="text-sm text-muted">Catálogo de productos</span><ThemeSelect /></div></header>
-    <section className="hero-panel text-white"><div className="mx-auto max-w-7xl px-5 py-14 md:px-8 md:py-20"><p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-200">Fabricación 3D</p><h1 className="mt-4 max-w-3xl text-4xl font-semibold tracking-[-0.04em] md:text-5xl">Ideas fabricadas con costos claros y atención personalizada.</h1><p className="mt-5 max-w-2xl text-base leading-7 text-sky-100/75">Explora lo que fabricamos. Los precios son referencias iniciales y confirmaremos cada solicitud según cantidad, material y acabado.</p></div></section>
-    <div className="mx-auto max-w-7xl px-5 py-10 md:px-8"><div className="mb-6"><p className="section-kicker">Disponibles</p><h2 className="mt-2 text-2xl font-semibold">Nuestros productos</h2></div>{products.length?<section className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">{products.map(product=><Link key={product.id} href={`/productos/${product.slug}`} className="surface-card group overflow-hidden"><div className="relative aspect-[4/3] bg-brand-50">{product.images[0]?<Image src={product.images[0].publicUrl} alt={product.images[0].altText??product.name} fill sizes="(max-width: 640px) 100vw, 33vw" className="object-cover transition duration-300 group-hover:scale-[1.03]"/>:<div className="grid h-full place-items-center font-semibold text-brand-700">Nexus 3D</div>}</div><div className="p-5"><p className="section-kicker">{product.category}</p><h3 className="mt-2 text-lg font-semibold group-hover:text-brand-700">{product.name}</h3><p className="mt-2 line-clamp-3 text-sm leading-6 text-muted">{product.publicDescription}</p><p className="mt-4 text-xl font-bold text-brand-800">Desde {formatMoney(product.suggestedPrice.toString(),business?.currencyCode??"MXN")}</p></div></Link>)}</section>:<section className="surface-card p-12 text-center"><h2 className="text-lg font-semibold">Próximamente</h2><p className="mt-2 text-sm text-muted">Estamos preparando el catálogo público.</p></section>}</div>
-    <footer className="border-t border-line bg-surface"><div className="mx-auto max-w-7xl px-5 py-6 text-sm text-muted md:px-8">© Nexus 3D · Fabricación y soluciones impresas en 3D</div></footer>
+export default async function PublicProductsPage() {
+  const business = await getPrimaryBusiness();
+  const products = business ? await getPrisma().product.findMany({
+    where: { businessId: business.id, isActive: true, isPublished: true },
+    include: { images: { orderBy: { position: "asc" }, take: 1 } },
+    orderBy: [{ category: "asc" }, { name: "asc" }],
+  }) : [];
+
+  return <main className="min-h-screen bg-canvas">
+    <CatalogHeader />
+    <div className="mx-auto max-w-7xl px-4 pb-12 sm:px-8">
+      <section className="catalog-intro relative my-5 overflow-hidden rounded-3xl px-5 py-6 text-white sm:my-8 sm:px-10 sm:py-12">
+        <div className="relative z-10 max-w-xl">
+          <p className="flex items-center gap-2 text-xs font-semibold text-sky-200"><Sparkles aria-hidden="true" className="size-4" />Diseño · Impresión 3D · Personalización</p>
+          <h1 className="mt-3 text-[1.75rem] font-semibold tracking-tight sm:text-5xl">Pequeños detalles.<br />Grandes ideas.</h1>
+          <p className="mt-3 max-w-md text-sm leading-6 text-sky-100/85 sm:text-base">Piezas para tu espacio, para regalar o personalizar a tu manera.</p>
+          <a href="#explorar" className="mt-5 inline-flex min-h-11 items-center gap-2 rounded-full bg-white px-5 text-sm font-bold text-[#00314f]">Encontrar mi favorito<ArrowDown aria-hidden="true" className="size-4" /></a>
+        </div>
+      </section>
+      <CatalogBrowser products={products.map(product => ({
+        id: product.id, slug: product.slug!, name: product.name, category: product.category,
+        publicDescription: product.publicDescription,
+        price: formatMoney(product.suggestedPrice.toString(), business?.currencyCode ?? "MXN"),
+        image: product.images[0] ? { url: product.images[0].publicUrl, alt: product.images[0].altText ?? product.name } : null,
+      }))} />
+      <section className="mt-12 rounded-3xl border border-line bg-surface p-6 sm:p-8"><p className="section-kicker">A tu medida</p><h2 className="mt-2 text-xl font-semibold">Tu idea, tu acabado, tu pieza.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-muted">Elige un producto y cuéntanos cómo lo imaginas. Revisaremos cantidad, material y personalización antes de confirmar el precio. Solicitar una cotización no te compromete a comprar.</p></section>
+    </div>
+    <footer className="border-t border-line px-4 py-6 text-center text-xs text-muted">© Nexus 3D · Ideas que toman forma</footer>
   </main>;
 }

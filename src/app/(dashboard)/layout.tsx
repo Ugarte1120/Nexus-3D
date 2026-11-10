@@ -2,7 +2,8 @@ import Image from "next/image";
 import { CurrentPageTitle } from "./_components/current-page-title";
 import { DashboardNavigation } from "./_components/dashboard-navigation";
 import { UserMenu } from "./_components/user-menu";
-import { MobileNavigation } from "./_components/mobile-navigation";
+import { MobileBottomNavigation } from "./_components/mobile-bottom-navigation";
+import { BrandLogo } from "@/app/_components/brand-logo";
 import { requireAdministrator } from "@/lib/auth/require-authenticated-user";
 
 export default async function DashboardLayout({
@@ -12,7 +13,7 @@ export default async function DashboardLayout({
 }>) {
   const profile = await requireAdministrator();
   return (
-    <div className="min-h-screen bg-canvas text-ink">
+    <div className="dashboard-shell min-h-screen bg-canvas text-ink">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-72 flex-col border-r border-white/10 bg-brand-950 px-5 py-6 text-white lg:flex">
         <div className="flex h-16 items-center px-2">
           <Image
@@ -28,18 +29,10 @@ export default async function DashboardLayout({
         <DashboardNavigation variant="desktop" />
       </aside>
 
-      <main className="min-h-screen min-w-0 lg:pl-72">
-        <header className="relative z-30 border-b border-line bg-surface/90 px-4 py-3 backdrop-blur md:px-8 lg:px-10 lg:py-4">
+      <main className="min-h-screen min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-72">
+        <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur-xl md:px-8 lg:relative lg:px-10 lg:py-4">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-            <MobileNavigation />
-            <Image
-              src="/brand/nexus-horizontal.svg"
-              alt="Nexus"
-              width={120}
-              height={46}
-              priority
-              className="hidden h-11 w-auto shrink-0 object-contain object-left sm:block lg:hidden dark:brightness-0 dark:invert"
-            />
+            <div className="lg:hidden"><BrandLogo className="h-9 w-auto sm:h-11" /></div>
             <CurrentPageTitle />
             <UserMenu user={{ id: profile.id, name: profile.name, email: profile.email, hasAvatar: Boolean(profile.avatarPath), version: profile.updatedAt.getTime() }} />
           </div>
@@ -47,6 +40,7 @@ export default async function DashboardLayout({
 
         {children}
       </main>
+      <MobileBottomNavigation />
     </div>
   );
 }

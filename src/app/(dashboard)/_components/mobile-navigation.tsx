@@ -1,11 +1,12 @@
 "use client";
 
-import { Menu, X } from "lucide-react";
-import Image from "next/image";
+import { Grid2X2, Menu, X } from "lucide-react";
+import { BrandLogo } from "@/app/_components/brand-logo";
+import { ThemeChoices } from "@/app/_components/theme-control";
 import { useEffect, useId, useRef, useState } from "react";
 import { DashboardNavigation } from "./dashboard-navigation";
 
-export function MobileNavigation() {
+export function MobileNavigation({ bottom = false, active = false }: { bottom?: boolean; active?: boolean }) {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -46,9 +47,9 @@ export function MobileNavigation() {
         aria-expanded={open}
         aria-controls={dialogId}
         onClick={() => setOpen(true)}
-        className="grid size-11 shrink-0 place-items-center rounded-xl border border-line text-brand-950 transition hover:bg-brand-50 lg:hidden"
+        className={bottom ? `flex min-h-14 w-full flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold ${active ? "bg-brand-50 text-brand-800" : "text-muted"}` : "grid size-11 shrink-0 place-items-center rounded-xl border border-line text-brand-950 transition hover:bg-brand-50 lg:hidden"}
       >
-        <Menu aria-hidden="true" className="size-5" />
+        {bottom ? <><Grid2X2 aria-hidden="true" className="size-5" /><span>Más</span></> : <Menu aria-hidden="true" className="size-5" />}
       </button>
       <dialog
         ref={dialogRef}
@@ -62,13 +63,7 @@ export function MobileNavigation() {
       >
         <div className="flex h-full w-[calc(100%_-_3rem)] max-w-80 flex-col overflow-y-auto overscroll-contain bg-brand-950 px-4 pt-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl">
           <div className="flex shrink-0 items-center justify-between gap-3">
-            <Image
-              src="/brand/nexus-02-horizontal-dark.png"
-              alt="Nexus"
-              width={371}
-              height={143}
-              className="h-12 w-auto max-w-[65%] object-contain"
-            />
+            <BrandLogo inverse className="h-12 w-auto object-contain" />
             <button
               ref={closeRef}
               type="button"
@@ -83,6 +78,7 @@ export function MobileNavigation() {
             Menú de navegación
           </h2>
           <DashboardNavigation variant="mobile" onNavigate={() => dialogRef.current?.close()} />
+          <div className="mt-6 rounded-2xl bg-surface p-4 text-ink"><ThemeChoices /></div>
         </div>
       </dialog>
     </>

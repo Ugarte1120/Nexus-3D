@@ -7,6 +7,7 @@ import { formatMoney } from "@/domain/operations/format";
 import { requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user";
 import { DeleteProductButton } from "./_components/delete-product-button";
 import { toggleProductPublication } from "./actions";
+import { RecordBrowser } from "../_components/record-browser";
 
 export const metadata: Metadata = { title: "Catálogo" };
 
@@ -37,8 +38,7 @@ export default async function CatalogPage() {
       </header>
 
       {products.length ? (
-        <section className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-          {products.map((product) => (
+        <RecordBrowser cards statuses={{ published: "Publicados", draft: "Borradores" }} searchPlaceholder="Buscar producto o categoría…" emptyMessage="No hay productos." records={products.map((product) => ({ id: product.id, status: product.isPublished ? "published" : "draft", search: `${product.name} ${product.category}`, content: (
             <article key={product.id} className="surface-card overflow-hidden">
               <div className="relative aspect-[4/3] bg-brand-50">
                 {product.images[0] ? (
@@ -64,8 +64,7 @@ export default async function CatalogPage() {
                 </div>
               </div>
             </article>
-          ))}
-        </section>
+          ) }))} />
       ) : (
         <section className="surface-card p-12 text-center"><h3 className="text-lg font-semibold">Aún no hay productos</h3><p className="mt-2 text-sm text-muted">Crea el primero para comenzar a construir tu catálogo público.</p><Link href="/catalogo/nuevo" className="mt-5 inline-flex rounded-xl bg-brand-950 px-4 py-2.5 text-sm font-bold text-white">Crear producto</Link></section>
       )}

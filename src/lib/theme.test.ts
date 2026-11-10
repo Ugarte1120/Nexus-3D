@@ -2,9 +2,25 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
-import { normalizeThemePreference, resolveTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "./theme";
+import { isPublicCatalogPath, normalizeThemePreference, resolveTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "./theme";
 
 describe("theme preferences", () => {
+  it("scopes automatic customer appearance to catalog routes only", () => {
+    expect(isPublicCatalogPath("/productos")).toBe(true);
+    expect(isPublicCatalogPath("/productos/pieza")).toBe(true);
+    expect(isPublicCatalogPath("/productos-internos")).toBe(false);
+    expect(isPublicCatalogPath("/catalogo")).toBe(false);
+  });
+  it.each(["/productos", "/productos/pieza"])("follows the device on %s without overwriting administrator preference", pathname => {
+    const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string> };
+    runInNewContext(THEME_INIT_SCRIPT, {
+      localStorage: { getItem: () => "dark" },
+      window: { location: { pathname }, matchMedia: () => ({ matches: false }) },
+      document: { documentElement: root },
+    });
+    expect(root.dataset.themePreference).toBe("system");
+    expect(root.dataset.theme).toBe("light");
+  });
   it("accepts explicit themes and safely falls back to the system", () => {
     expect(normalizeThemePreference("light")).toBe("light");
     expect(normalizeThemePreference("dark")).toBe("dark");

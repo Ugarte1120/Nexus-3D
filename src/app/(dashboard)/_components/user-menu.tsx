@@ -106,7 +106,7 @@ export function UserMenu({ user }: { user: { id: string; name: string; email: st
           id="user-menu-panel"
           role="menu"
           aria-label="Menú de usuario"
-          className="absolute top-full right-0 z-50 mt-3 w-56 rounded-xl border border-line bg-surface p-2 shadow-xl shadow-brand-950/10"
+          className="absolute top-full right-0 z-50 mt-3 max-h-[calc(100dvh-11rem)] w-[min(20rem,calc(100vw-2rem))] overflow-y-auto overscroll-contain rounded-2xl border border-line bg-surface p-2 shadow-xl shadow-brand-950/10"
         >
           <div className="border-b border-line px-3 py-2.5">
             <p className="text-sm font-semibold text-ink">{user.name}</p>

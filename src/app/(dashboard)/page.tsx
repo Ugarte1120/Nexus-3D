@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Calculator, ClipboardList, ExternalLink, Plus } from "lucide-react";
 import { getPrisma } from "@/db/client";
 import { getPrimaryBusiness } from "@/db/primary-business";
 import { formatMoney } from "@/domain/operations/format";
@@ -60,32 +61,15 @@ export default async function Home() {
   }
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8 lg:px-10 lg:py-10">
-      <section className="hero-panel relative overflow-hidden rounded-3xl px-6 py-8 text-white shadow-[0_24px_70px_-36px_rgba(0,32,64,0.75)] md:px-9 md:py-10">
-        <div className="relative z-10 max-w-2xl">
-          <span className="inline-flex rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-sky-100">
-            Tu centro de operación
-          </span>
-          <h2 className="mt-5 text-3xl font-semibold tracking-[-0.035em] md:text-4xl">
-            Construye una operación rentable desde la primera impresión.
-          </h2>
-          <p className="mt-4 max-w-xl text-sm leading-6 text-sky-100/75 md:text-base md:leading-7">
-            Nexus reúne tus materiales, costos, productos y pedidos para que cada
-            decisión tenga números claros detrás.
-          </p>
-          <Link
-            href="/configuracion"
-            className="mt-7 inline-flex rounded-xl bg-accent-500 px-5 py-3 text-sm font-bold text-on-accent shadow-lg shadow-black/15 transition hover:bg-accent-400"
-          >
-            Configurar mi taller
-          </Link>
-        </div>
-        <div className="hero-contours" aria-hidden="true">
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-      </section>
+      <header><p className="section-kicker">Tu centro de operación</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">¿Qué hacemos hoy?</h2><p className="mt-2 text-sm text-muted">Tus tareas del taller, a un toque.</p></header>
+      <nav aria-label="Acciones frecuentes" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {[
+          { href: "/calculadora", label: "Calcular precio", icon: Calculator },
+          { href: "/catalogo/nuevo", label: "Crear producto", icon: Plus },
+          { href: "/pedidos", label: "Ver pedidos", icon: ClipboardList },
+          { href: "/productos", label: "Catálogo público", icon: ExternalLink },
+        ].map(({ href, label, icon: Icon }) => <Link key={href} href={href} className="surface-card flex min-h-24 flex-col justify-center gap-3 p-4 text-sm font-semibold text-brand-800 transition hover:border-brand-300"><Icon aria-hidden="true" className="size-6" />{label}</Link>)}
+      </nav>
 
       <section aria-labelledby="summary-title">
         <div className="mb-4 flex items-end justify-between gap-4">
@@ -97,9 +81,9 @@ export default async function Home() {
           </div>
           <span className="text-xs font-medium text-muted">Hoy</span>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {summary.map((item, index) => (
-            <article key={item.label} className="surface-card p-5">
+            <Link href={["/pedidos", "/produccion", "/inventario", "/finanzas"][index]} key={item.label} className="surface-card p-4 sm:p-5">
               <div className="flex items-start justify-between gap-4">
                 <p className="text-sm font-medium text-muted">{item.label}</p>
                 <span
@@ -109,21 +93,21 @@ export default async function Home() {
                   }`}
                 />
               </div>
-              <p className="mt-5 text-3xl font-semibold tracking-tight text-ink">
+              <p className="mt-4 text-2xl font-semibold tracking-tight text-ink sm:text-3xl">
                 {item.value}
               </p>
               <p className="mt-2 text-xs text-muted">{item.detail}</p>
-            </article>
+            </Link>
           ))}
         </div>
       </section>
 
       <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
-        <div className="surface-card overflow-hidden">
-          <div className="border-b border-line px-6 py-5">
+        <details open={!business} className="surface-card self-start overflow-hidden">
+          <summary className="cursor-pointer border-b border-line px-6 py-5">
             <p className="section-kicker">Primeros pasos</p>
             <h2 className="section-title">Prepara tu espacio de trabajo</h2>
-          </div>
+          </summary>
           <div className="divide-y divide-line">
             {setupSteps.map((step, index) => (
               <div
@@ -158,7 +142,7 @@ export default async function Home() {
               </div>
             ))}
           </div>
-        </div>
+        </details>
 
         <aside className="surface-card p-6">
           <div className="grid size-11 place-items-center rounded-2xl bg-accent-100 text-sm font-extrabold text-accent-700">

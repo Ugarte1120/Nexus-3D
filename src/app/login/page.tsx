@@ -1,5 +1,7 @@
 import Image from "next/image";
 import { LoginForm } from "./login-form";
+import { BrandLogo } from "@/app/_components/brand-logo";
+import { ThemeChoices } from "@/app/_components/theme-control";
 
 export default function LoginPage() {
   return (
@@ -35,14 +37,7 @@ export default function LoginPage() {
 
       <section className="flex items-center justify-center bg-canvas px-5 py-12 sm:px-10">
         <div className="w-full max-w-md">
-          <Image
-            src="/brand/nexus-horizontal.svg"
-            alt="Nexus"
-            width={155}
-            height={64}
-            priority
-            className="mb-10 h-16 w-auto object-contain object-left lg:hidden dark:brightness-0 dark:invert"
-          />
+          <div className="mb-8 lg:hidden"><BrandLogo className="h-14 w-auto" /></div>
           <p className="section-kicker">Bienvenido</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-[-0.035em] text-ink">
             Ingresa a Nexus 3D
@@ -52,6 +47,7 @@ export default function LoginPage() {
             al taller.
           </p>
           <LoginForm />
+          <div className="mt-8 border-t border-line pt-5"><ThemeChoices /></div>
           <p className="mt-8 text-center text-xs leading-5 text-muted">
             Si no tienes acceso, solicita una cuenta al administrador del negocio.
           </p>

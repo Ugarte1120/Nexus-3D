@@ -106,6 +106,7 @@ export function ProductForm({ business, initialValues, materials, printers, exis
     materials: [{ materialId: materials[0]?.id ?? "", quantity: "" as const }],
   };
   const batch = useRef<ProductImageBatch>({ files: [] });
+  const [information, setInformation] = useState({ name: defaults.name, category: defaults.category, publicDescription: defaults.publicDescription, description: defaults.description });
   const fileInput = useRef<HTMLInputElement>(null);
   const [uploadProgress, setUploadProgress] = useState("");
   const [imageFiles, setImageFiles] = useState<File[]>([]);
@@ -190,7 +191,8 @@ export function ProductForm({ business, initialValues, materials, printers, exis
   const money = (cents: number) => formatMoney(cents / 100, business.currencyCode);
 
   return (
-    <form action={formAction} className="space-y-8">
+    <form action={formAction} className="space-y-6" onInvalidCapture={event => { const details = (event.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
+      <nav aria-label="Secciones del producto" className="flex gap-2 overflow-x-auto pb-1">{[["informacion-producto", "1. Producto"], ["fabricacion-producto", "2. Fabricación"], ["precio-producto", "3. Precio"]].map(([id, label]) => <a key={id} href={`#${id}`} className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-line bg-surface px-4 text-sm font-semibold text-brand-800">{label}</a>)}</nav>
       {state.productId || defaults.id ? <input type="hidden" name="productId" value={state.productId ?? defaults.id} /> : null}
       {!hasProductionInputs ? (
         <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm font-medium text-red-700">
@@ -199,13 +201,13 @@ export function ProductForm({ business, initialValues, materials, printers, exis
         </div>
       ) : null}
 
-      <section className="surface-card overflow-hidden">
+      <section id="informacion-producto" className="surface-card scroll-mt-24 overflow-hidden">
         <div className="border-b border-line px-6 py-5"><p className="section-kicker">Paso 1</p><h2 className="section-title">Información que verá el cliente</h2></div>
         <div className="grid gap-5 px-6 py-6 md:grid-cols-2">
-          <label><FieldLabel help="Un nombre corto y reconocible para el catálogo.">Nombre del producto</FieldLabel><input name="name" required maxLength={140} defaultValue={defaults.name} className={fieldClass} /></label>
-          <label><FieldLabel help="Ayuda a los clientes a filtrar productos similares.">Categoría</FieldLabel><input name="category" required maxLength={80} defaultValue={defaults.category} placeholder="Ej. Decoración, refacciones, figuras" className={fieldClass} /></label>
-          <label className="md:col-span-2"><FieldLabel help="Texto comercial visible en la ficha pública. Explica tamaño, uso, acabado y opciones de personalización.">Descripción pública</FieldLabel><textarea name="publicDescription" maxLength={3000} defaultValue={defaults.publicDescription} className={textAreaClass} /></label>
-          <label className="md:col-span-2"><FieldLabel help="Notas internas de fabricación. Los clientes no verán este contenido.">Notas internas</FieldLabel><textarea name="description" maxLength={1000} defaultValue={defaults.description} className={textAreaClass} /></label>
+          <label><FieldLabel help="Un nombre corto y reconocible para el catálogo.">Nombre del producto</FieldLabel><input name="name" required maxLength={140} value={information.name} onChange={event => setInformation(current => ({ ...current, name: event.target.value }))} className={fieldClass} /></label>
+          <label><FieldLabel help="Ayuda a los clientes a filtrar productos similares.">Categoría</FieldLabel><input name="category" required maxLength={80} value={information.category} onChange={event => setInformation(current => ({ ...current, category: event.target.value }))} placeholder="Ej. Decoración, refacciones, figuras" className={fieldClass} /></label>
+          <label className="md:col-span-2"><FieldLabel help="Texto comercial visible en la ficha pública. Explica tamaño, uso, acabado y opciones de personalización.">Descripción pública</FieldLabel><textarea name="publicDescription" maxLength={3000} value={information.publicDescription} onChange={event => setInformation(current => ({ ...current, publicDescription: event.target.value }))} className={textAreaClass} /></label>
+          <details className="rounded-xl border border-line p-4 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-brand-800">Notas internas (opcional)</summary><label className="mt-3 block"><FieldLabel help="Los clientes no verán este contenido.">Indicaciones de fabricación</FieldLabel><textarea name="description" maxLength={1000} value={information.description} onChange={event => setInformation(current => ({ ...current, description: event.target.value }))} className={textAreaClass} /></label></details>
           <label className="md:col-span-2">
             <FieldLabel help="Puedes subir hasta cinco archivos JPG, PNG o WebP de máximo 5 MB cada uno.">
               Fotografías del producto
@@ -281,7 +283,7 @@ export function ProductForm({ business, initialValues, materials, printers, exis
         </div>
       </section>
 
-      <section className="surface-card overflow-hidden">
+      <section id="fabricacion-producto" className="surface-card scroll-mt-24 overflow-hidden">
         <div className="border-b border-line px-6 py-5"><p className="section-kicker">Paso 2</p><h2 className="section-title">Plano de fabricación</h2></div>
         <div className="space-y-5 px-6 py-6">
           <div><FieldLabel help="Indica todos los materiales consumidos para fabricar una unidad del producto.">Materiales por unidad</FieldLabel><div className="mt-3 space-y-3">{rows.map((row, index) => {
@@ -296,7 +298,7 @@ export function ProductForm({ business, initialValues, materials, printers, exis
         </div>
       </section>
 
-      <section className="surface-card overflow-hidden">
+      <section id="precio-producto" className="surface-card scroll-mt-24 overflow-hidden">
         <div className="border-b border-line px-6 py-5"><p className="section-kicker">Paso 3</p><h2 className="section-title">Costos, riesgo y utilidad</h2></div>
         <div className="grid gap-5 px-6 py-6 md:grid-cols-2 xl:grid-cols-4">
           <label><FieldLabel help="Empaque, accesorios, acabados u otros costos por unidad.">Costos adicionales ({business.currencyCode})</FieldLabel><input name="additionalCost" type="number" min="0" step="0.01" required value={additionalCost} onChange={(event)=>setAdditionalCost(event.target.value === "" ? "" : Number(event.target.value))} className={fieldClass}/></label>
@@ -311,7 +313,7 @@ export function ProductForm({ business, initialValues, materials, printers, exis
       </section>
 
       <div aria-live="polite" className="min-h-6">{pending && uploadProgress ? <p className="text-sm font-medium text-brand-700">{uploadProgress}</p> : state.message ? <p className={`rounded-xl px-4 py-3 text-sm font-medium ${state.status==="success"?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{state.message}</p> : null}</div>
-      <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end"><button type="submit" name="intent" value="draft" disabled={pending||!hasProductionInputs} className="rounded-xl border border-line bg-surface px-5 py-3 text-sm font-bold text-brand-800 disabled:opacity-50">{pending?"Guardando…":"Guardar borrador"}</button><button type="submit" name="intent" value="publish" disabled={pending||!preview||!hasProductionInputs} className="rounded-xl bg-brand-950 px-5 py-3 text-sm font-bold text-white disabled:opacity-50">{pending?"Publicando…":"Guardar y publicar"}</button></div>
+      <div className="product-save-bar sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-1 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur-xl lg:bottom-4"><div className="mb-3 flex items-baseline justify-between gap-3 text-sm"><span className="text-muted">Precio público desde</span><strong className="text-lg text-brand-800">{preview ? money(preview.suggestedPriceCents) : "Revisa los datos"}</strong></div><div className="grid grid-cols-2 gap-2"><button type="submit" name="intent" value="draft" disabled={pending||!hasProductionInputs} className="min-h-12 rounded-xl border border-line bg-surface px-3 py-3 text-sm font-bold text-brand-800 disabled:opacity-50">{pending?"Guardando…":"Guardar borrador"}</button><button type="submit" name="intent" value="publish" disabled={pending||!preview||!hasProductionInputs} className="min-h-12 rounded-xl bg-brand-950 px-3 py-3 text-sm font-bold text-white disabled:opacity-50">{pending?"Publicando…":"Guardar y publicar"}</button></div></div>
     </form>
   );
 }

@@ -1,9 +1,15 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { ThemeMenuOptions, ThemeSelect } from "./theme-control";
+import { ThemeChoices, ThemeMenuOptions, ThemeSelect } from "./theme-control";
 
 describe("theme controls", () => {
+  it("offers direct touch-friendly appearance choices in mobile navigation", () => {
+    const html = renderToStaticMarkup(createElement(ThemeChoices));
+    expect(html.match(/aria-pressed=/g)).toHaveLength(3);
+    expect(html.match(/aria-pressed="true"/g)).toHaveLength(1);
+    expect(html).toContain("Sistema sigue la apariencia de tu dispositivo.");
+  });
   it("renders three keyboard-addressable choices in the profile menu", () => {
     const html = renderToStaticMarkup(createElement(ThemeMenuOptions));
     expect(html).toContain("Apariencia");

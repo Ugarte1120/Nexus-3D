@@ -2,7 +2,8 @@
 
 import { Check, Monitor, Moon, Sun } from "lucide-react";
 import { useEffect, useId, useSyncExternalStore } from "react";
-import { normalizeThemePreference, resolveTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/lib/theme";
+import { usePathname } from "next/navigation";
+import { isPublicCatalogPath, normalizeThemePreference, resolveTheme, THEME_STORAGE_KEY, type ThemePreference } from "@/lib/theme";
 
 const themeEvent = "nexus-theme-change";
 
@@ -52,22 +53,26 @@ export function ThemeMenuOptions() {
 }
 
 export function ThemeController() {
+  const pathname = usePathname();
   useEffect(() => {
+    const publicCatalog = isPublicCatalogPath(pathname);
     const media = window.matchMedia("(prefers-color-scheme: dark)");
     function systemChanged() {
       if (getPreference() === "system") applyPreference("system");
     }
     function storageChanged(event: StorageEvent) {
-      if (event.key === THEME_STORAGE_KEY || event.key === null) applyPreference(normalizeThemePreference(event.newValue));
+      if (event.key === THEME_STORAGE_KEY || event.key === null) applyPreference(publicCatalog ? "system" : normalizeThemePreference(event.newValue));
     }
-    applyPreference(getPreference());
+    let preference = getPreference();
+    try { preference = normalizeThemePreference(localStorage.getItem(THEME_STORAGE_KEY)); } catch { /* Retain the in-memory preference if storage is blocked. */ }
+    applyPreference(publicCatalog ? "system" : preference);
     media.addEventListener("change", systemChanged);
     window.addEventListener("storage", storageChanged);
     return () => {
       media.removeEventListener("change", systemChanged);
       window.removeEventListener("storage", storageChanged);
     };
-  }, []);
+  }, [pathname]);
   return null;
 }
 
@@ -83,5 +88,21 @@ export function ThemeSelect() {
     }} className="h-11 max-w-32 cursor-pointer rounded-xl border border-line bg-surface pr-2 pl-9 text-sm font-medium text-ink transition hover:border-brand-300 focus-visible:outline-2 focus-visible:outline-offset-2">
       <option value="light">Claro</option><option value="dark">Oscuro</option><option value="system">Sistema</option>
     </select>
+  </div>;
+}
+
+export function ThemeChoices() {
+  const preference = useSyncExternalStore(subscribe, getPreference, () => "system" as const);
+  const id = useId();
+  return <div role="group" aria-labelledby={id}>
+    <p id={id} className="mb-2 text-xs font-semibold">Apariencia</p>
+    <div className="grid grid-cols-3 gap-1 rounded-2xl border border-line bg-canvas p-1">
+      {([
+        { value: "light", label: "Claro", icon: Sun },
+        { value: "dark", label: "Oscuro", icon: Moon },
+        { value: "system", label: "Sistema", icon: Monitor },
+      ] as const).map(({ value, label, icon: Icon }) => <button key={value} type="button" aria-pressed={preference === value} onClick={() => savePreference(value)} className={`flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl px-2 text-xs font-semibold ${preference === value ? "bg-surface text-brand-800 shadow-sm ring-1 ring-line" : "text-muted hover:bg-surface"}`}><Icon aria-hidden="true" className="size-4" />{label}</button>)}
+    </div>
+    <p className="mt-2 text-xs text-muted">Sistema sigue la apariencia de tu dispositivo.</p>
   </div>;
 }

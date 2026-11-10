@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { getNavigationTitle, isNavigationItemActive, navigationItems } from "./navigation";
+import { getNavigationTitle, isNavigationItemActive, mobileNavigationItems, navigationItems } from "./navigation";
 
 describe("dashboard navigation", () => {
+  it("prioritizes the everyday mobile workflows", () => {
+    expect(mobileNavigationItems.map(item => item.href)).toEqual(["/", "/calculadora", "/catalogo", "/pedidos"]);
+    expect(isNavigationItemActive("/catalogo/nuevo", "/catalogo")).toBe(true);
+  });
   it("exposes the standalone calculator separately from saved quotes", () => {
     expect(navigationItems.find(item => item.href === "/calculadora")?.label).toBe("Calculadora");
     expect(getNavigationTitle("/calculadora")).toBe("Calculadora");

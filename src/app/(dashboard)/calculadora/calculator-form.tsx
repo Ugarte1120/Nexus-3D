@@ -32,7 +32,11 @@ export function CalculatorForm(data: CalculatorData) {
     { name: "marginPercent", label: "Margen objetivo (%)", step: "0.01", max: "99.99" },
   ];
   return <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
-    <form onSubmit={event => event.preventDefault()} className="space-y-6">
+    <div className="sticky top-[4.25rem] z-20 -mx-1 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-xl xl:hidden">
+      <div><p className="text-xs text-muted">Precio sugerido por unidad</p><p className="mt-1 text-xl font-bold text-brand-800">{result.status === "ready" ? money(result.breakdown.suggestedPriceCents) : "Completa los datos"}</p></div>
+      <a href="#resultado-calculo" className="inline-flex min-h-11 items-center rounded-xl bg-brand-50 px-3 text-xs font-semibold text-brand-800">Ver desglose ↓</a>
+    </div>
+    <form onSubmit={event => event.preventDefault()} className="space-y-6" onInvalidCapture={event => { const details = (event.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
       <section className="surface-card space-y-5 p-6">
         <div><h2 className="section-title">Materiales por unidad</h2><p className="mt-2 text-sm leading-6 text-muted">Indica lo que consume una pieza. Los materiales registrados en kilogramos se capturan aquí en gramos.</p></div>
         {rows.map((row, index) => {
@@ -48,11 +52,12 @@ export function CalculatorForm(data: CalculatorData) {
       <section className="surface-card space-y-5 p-6">
         <div><h2 className="section-title">Impresión y rentabilidad</h2><p className="mt-2 text-sm leading-6 text-muted">Se aplican los costos de máquina, electricidad y trabajo configurados en tu taller. El margen es un porcentaje del precio final, no un recargo sobre el costo.</p></div>
         <label className="block text-sm font-semibold">Impresora<select value={settings.printerId} onChange={event => updateSetting("printerId", event.target.value)} className={field}>{data.printers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
-        <div className="grid gap-5 sm:grid-cols-2">{numericFields.map(item => <label key={item.name} className="text-sm font-semibold">{item.label}<input type="number" min={item.min ?? "0"} max={item.max} step={item.step} value={settings[item.name]} onChange={event => updateSetting(item.name, event.target.value)} className={field} /></label>)}</div>
+        <div className="grid gap-5 sm:grid-cols-2">{numericFields.filter(item => ["machineMinutes", "laborMinutes", "marginPercent"].includes(item.name)).map(item => <label key={item.name} className="text-sm font-semibold">{item.label}<input type="number" inputMode={item.step === "1" ? "numeric" : "decimal"} min={item.min ?? "0"} max={item.max} step={item.step} value={settings[item.name]} onChange={event => updateSetting(item.name, event.target.value)} className={field} /></label>)}</div>
+        <details className="rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold text-brand-800">Ajustes avanzados de costo</summary><p className="mt-2 text-xs leading-5 text-muted">Costos adicionales, reserva por fallos y comisión. Se aplican también cuando esta sección está cerrada.</p><div className="mt-4 grid gap-5 sm:grid-cols-2">{numericFields.filter(item => !["machineMinutes", "laborMinutes", "marginPercent"].includes(item.name)).map(item => <label key={item.name} className="text-sm font-semibold">{item.label}<input type="number" inputMode="decimal" min="0" max={item.max} step={item.step} value={settings[item.name]} onChange={event => updateSetting(item.name, event.target.value)} className={field} /></label>)}</div></details>
         <button type="button" onClick={() => { setSettings(defaults); setRows([{ key: nextKey.current++, materialId: data.materials[0]?.id ?? "", quantity: "" }]); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-brand-800 hover:bg-brand-50"><RotateCcw aria-hidden="true" className="size-4" />Limpiar cálculo</button>
       </section>
     </form>
-    <aside aria-label="Resultado del cálculo" className="surface-card overflow-hidden xl:sticky xl:top-6">
+    <aside id="resultado-calculo" aria-label="Resultado del cálculo" className="surface-card scroll-mt-44 overflow-hidden xl:sticky xl:top-6">
       <div className="border-b border-brand-100 bg-brand-50 p-6"><Calculator aria-hidden="true" className="size-6 text-brand-700" /><h2 className="section-title mt-3">Precio sugerido por unidad</h2><p className="mt-2 text-xs leading-5 text-muted">Se actualiza mientras ajustas los datos.</p></div>
       <div aria-live="polite" aria-atomic="true" className="p-6">
         {result.status === "ready" ? <>
