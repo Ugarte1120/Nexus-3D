@@ -1,10 +1,13 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 :root {
+  color-scheme: light;
   --canvas: #f4f7fa;
   --surface: #ffffff;
   --ink: #102538;
-  --muted: #66798a;
+  --muted: #506578;
   --line: #dfe7ed;
   --brand-50: #eaf8fd;
   --brand-100: #cceefa;
@@ -17,7 +20,53 @@
   --accent-100: #fff0dc;
   --accent-400: #ffad45;
   --accent-500: #ff9b24;
-  --accent-700: #b85b00;
+  --accent-700: #9a4700;
+  --brand-text: #006c9e;
+  --brand-text-strong: #004f78;
+  --danger-soft: #fff1f2;
+  --danger-hover: #ffe4e6;
+  --danger-line: #fda4af;
+  --danger-text: #b91c1c;
+  --danger-solid: #b91c1c;
+  --danger-solid-hover: #991b1b;
+  --success-soft: #ecfdf5;
+  --success-text: #047857;
+  --success-line: #6ee7b7;
+  --warning-soft: #fffbeb;
+  --warning-text: #92400e;
+  --warning-line: #fcd34d;
+  --neutral-soft: #f1f5f9;
+  --focus: #0284c7;
+  --card-shadow: 0 16px 45px -38px rgb(0 31 61 / 55%);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --canvas: #0b1220;
+  --surface: #162235;
+  --ink: #edf3fc;
+  --muted: #b0bfd2;
+  --line: #3b4e68;
+  --brand-50: #122c40;
+  --brand-100: #1c3d54;
+  --brand-300: #4791b5;
+  --brand-text: #7dd3fc;
+  --brand-text-strong: #bae6fd;
+  --accent-100: #35291a;
+  --accent-700: #fdba74;
+  --danger-soft: #351c28;
+  --danger-hover: #4b2535;
+  --danger-line: #a8536c;
+  --danger-text: #fda4af;
+  --success-soft: #102f2b;
+  --success-text: #6ee7b7;
+  --success-line: #347e6b;
+  --warning-soft: #352b1a;
+  --warning-text: #fcd34d;
+  --warning-line: #96742d;
+  --neutral-soft: #253247;
+  --focus: #38bdf8;
+  --card-shadow: 0 16px 45px -30px rgb(0 0 0 / 55%);
 }
 
 @theme inline {
@@ -34,10 +83,35 @@
   --color-brand-800: var(--brand-800);
   --color-brand-900: var(--brand-900);
   --color-brand-950: var(--brand-950);
+  /* Separate foregrounds from solid backgrounds in Tailwind's text-color namespace. */
+  --text-color-brand-700: var(--brand-text);
+  --text-color-brand-800: var(--brand-text-strong);
+  --text-color-brand-950: var(--ink);
   --color-accent-100: var(--accent-100);
   --color-accent-400: var(--accent-400);
   --color-accent-500: var(--accent-500);
   --color-accent-700: var(--accent-700);
+  --color-on-accent: #001f3d;
+  --color-danger-solid: var(--danger-solid);
+  --color-danger-solid-hover: var(--danger-solid-hover);
+  --color-red-50: var(--danger-soft);
+  --color-red-100: var(--danger-hover);
+  --color-red-200: var(--danger-line);
+  --color-red-300: var(--danger-line);
+  --color-red-600: var(--danger-text);
+  --color-red-700: var(--danger-text);
+  --color-emerald-50: var(--success-soft);
+  --color-emerald-100: var(--success-soft);
+  --color-emerald-200: var(--success-line);
+  --color-emerald-700: var(--success-text);
+  --color-emerald-800: var(--success-text);
+  --color-amber-50: var(--warning-soft);
+  --color-amber-200: var(--warning-line);
+  --color-amber-900: var(--warning-text);
+  --color-slate-100: var(--neutral-soft);
+  --color-slate-200: var(--line);
+  --color-slate-400: var(--muted);
+  --color-slate-600: var(--muted);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
@@ -66,21 +140,117 @@ button {
   cursor: pointer;
 }
 
+/* Allow intrinsic content (notably selects and long names) to shrink in layouts. */
+:where(.grid, .flex) > * {
+  min-width: 0;
+}
+
+:where(input, select, textarea) {
+  min-width: 0;
+  max-width: 100%;
+}
+
+:where(h1, h2, h3, h4, p, label, .surface-card) {
+  overflow-wrap: anywhere;
+}
+
+.mobile-navigation:not([open]) {
+  display: none;
+}
+
+@media (max-width: 639px) {
+  /* Keep fields readable without triggering automatic zoom on mobile Safari. */
+  input,
+  select,
+  textarea {
+    font-size: 1rem;
+  }
+
+  form :where(input:not([type="hidden"]), select, button) {
+    min-height: 2.75rem;
+  }
+
+  .surface-card.p-6 {
+    padding: 1rem;
+  }
+
+  /* Inline status controls become full-width actions on narrow screens. */
+  .surface-card form.flex:not(.flex-col-reverse) {
+    flex-direction: column;
+    align-items: stretch;
+    width: 100%;
+  }
+
+  .surface-card form.flex > select {
+    width: 100%;
+    flex: auto;
+  }
+}
+
 .hero-panel {
   background:
     radial-gradient(circle at 82% 12%, rgb(0 145 215 / 45%), transparent 36%),
     linear-gradient(135deg, var(--brand-950), var(--brand-900));
 }
 
+.hero-panel::before {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgb(117 201 233 / 12%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(117 201 233 / 12%) 1px, transparent 1px);
+  background-size: 3rem 3rem;
+  content: "";
+  mask-image: radial-gradient(circle at 16% 52%, black, transparent 64%);
+}
+
+.hero-contours {
+  position: absolute;
+  right: -10rem;
+  bottom: -13rem;
+  width: min(38rem, 65vw);
+  aspect-ratio: 1;
+  pointer-events: none;
+  transform: rotate(-12deg);
+}
+
+.hero-contours span {
+  position: absolute;
+  border: 1px solid rgb(117 201 233 / 24%);
+  border-radius: 32% 48% 36% 52%;
+  box-shadow: inset 0 0 3rem rgb(0 145 215 / 5%);
+  transform: rotate(45deg);
+}
+
+.hero-contours span:nth-child(1) {
+  inset: 0;
+}
+
+.hero-contours span:nth-child(2) {
+  inset: 3.5rem;
+  border-color: rgb(255 255 255 / 15%);
+}
+
+.hero-contours span:nth-child(3) {
+  inset: 7rem;
+}
+
+.hero-contours span:nth-child(4) {
+  inset: 10.5rem;
+  border-color: rgb(255 173 69 / 38%);
+  background: radial-gradient(circle, rgb(255 155 36 / 12%), transparent 65%);
+  box-shadow: 0 0 5rem rgb(255 155 36 / 8%);
+}
+
 .surface-card {
   border: 1px solid var(--line);
   border-radius: 1rem;
   background: var(--surface);
-  box-shadow: 0 16px 45px -38px rgb(0 31 61 / 55%);
+  box-shadow: var(--card-shadow);
 }
 
 .section-kicker {
-  color: var(--brand-700);
+  color: var(--brand-text);
   font-size: 0.68rem;
   font-weight: 750;
   letter-spacing: 0.16em;
@@ -96,7 +266,7 @@ button {
 }
 
 :focus-visible {
-  outline: 3px solid rgb(0 145 215 / 35%);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 

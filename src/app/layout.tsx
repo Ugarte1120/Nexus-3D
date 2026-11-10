@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { ThemeController } from "./_components/theme-control";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,7 +21,11 @@ export const metadata: Metadata = {
   },
   description: "Gestión de productos, pedidos y producción para Nexus 3D.",
   icons: {
-    icon: "/brand/favicon.svg",
+    icon: {
+      url: "/brand/favicon-transparent.png",
+      sizes: "107x107",
+      type: "image/png",
+    },
   },
 };
 
@@ -31,9 +37,11 @@ export default function RootLayout({
   return (
     <html
       lang="es"
+      suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col">{children}</body>
+      <head><script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} /></head>
+      <body className="min-h-full flex flex-col"><ThemeController />{children}</body>
     </html>
   );
 }

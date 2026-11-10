@@ -52,7 +52,9 @@ Runtime-ready copies of selected brand assets live in `public/brand/`.
 - Personal profiles with private avatar uploads and initials fallback.
 - Functional workshop configuration for business costs and printer management.
 - Guided product administration with multi-material recipes, live price previews,
-  Supabase Storage images, publication controls, and editable product records.
+  five direct-to-Supabase images up to 5 MiB each, publication controls, and editable
+  product records. Private staging and server validation keep uploads compatible
+  with Vercel without sending product file bodies through Server Actions.
 - Public customer catalog at `/productos` with product detail pages, "price from"
   messaging, and quote requests that flow into the internal quotations module.
 
@@ -65,4 +67,9 @@ to the hosted services. Public user signup is not exposed by the application.
 Before enabling user management, follow [the activation guide](docs/user-management.md)
 to apply the migration, configure the explicit initial administrator and server
 secret, and disable signup in the hosted Supabase project.
+
+Before deploying operational writes, follow [the production hardening guide](docs/production-hardening.md)
+for migration preflight, deployment order, upload limits, and acceptance checks.
+The [image upload guide](docs/product-image-uploads.md) covers Storage permissions,
+retries, cleanup, and the Vercel-compatible upload contract.
 # Nexus-3D

@@ -1,0 +1,19 @@
+import type { Metadata } from "next";
+import { getPrisma } from "@/db/client";
+import { requirePrimaryBusiness } from "@/db/primary-business";
+import { requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user";
+import { BackToCatalogLink } from "../_components/back-to-catalog-link";
+import { ProductForm } from "../product-form";
+
+export const metadata: Metadata = { title: "Nuevo producto" };
+
+export default async function NewProductPage() {
+  await requireAuthenticatedUser();
+  const business = await requirePrimaryBusiness();
+  const prisma = getPrisma();
+  const [materials, printers] = await Promise.all([
+    prisma.material.findMany({ where: { businessId: business.id, isActive: true }, orderBy: { name: "asc" } }),
+    prisma.printer.findMany({ where: { businessId: business.id }, orderBy: { name: "asc" } }),
+  ]);
+  return <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 md:px-8 lg:px-10 lg:py-10"><div className="space-y-5"><BackToCatalogLink /><header><p className="section-kicker">Alta de producto</p><h1 className="mt-2 text-3xl font-semibold">Nuevo producto</h1><p className="mt-2 text-sm text-muted">Completa cada sección. El precio se actualizará mientras capturas la receta.</p></header></div><ProductForm business={{currencyCode:business.currencyCode,electricityRate:Number(business.electricityRate),laborHourlyCost:Number(business.laborHourlyCost),defaultMarginPercent:business.defaultMarginBasisPoints/100}} materials={materials.map(material=>({id:material.id,name:material.name,unit:material.unit,unitCost:Number(material.unitCost)}))} printers={printers.map(printer=>({id:printer.id,name:printer.name,machineHourlyCost:Number(printer.machineHourlyCost),powerWatts:printer.powerWatts??0}))}/></div>;
+}

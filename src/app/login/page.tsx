@@ -3,17 +3,17 @@ import { LoginForm } from "./login-form";
 
 export default function LoginPage() {
   return (
-    <main className="grid min-h-screen bg-white lg:grid-cols-[1.05fr_0.95fr]">
-      <section className="hero-panel relative hidden overflow-hidden p-12 text-white lg:flex lg:flex-col lg:justify-between">
-        <Image
-          src="/brand/nexus-horizontal-dark.svg"
-          alt="Nexus"
-          width={190}
-          height={110}
-          priority
-          className="h-20 w-auto object-contain object-left"
-        />
-        <div className="relative z-10 max-w-xl pb-12">
+    <main className="grid min-h-screen bg-surface lg:grid-cols-[1.05fr_0.95fr]">
+      <section className="hero-panel relative hidden overflow-hidden p-12 text-white lg:grid lg:place-items-center">
+        <div className="relative z-10 w-full max-w-xl">
+          <Image
+            src="/brand/nexus-02-horizontal-dark.png"
+            alt="Nexus"
+            width={371}
+            height={143}
+            priority
+            className="mb-10 h-20 w-auto object-contain object-left"
+          />
           <p className="text-xs font-bold uppercase tracking-[0.2em] text-sky-200">
             Operación privada
           </p>
@@ -25,14 +25,12 @@ export default function LoginPage() {
             lugar protegido.
           </p>
         </div>
-        <Image
-          src="/brand/nexus-symbol-mono.svg"
-          alt=""
-          aria-hidden="true"
-          width={520}
-          height={470}
-          className="absolute -bottom-36 -right-24 w-[30rem] opacity-[0.06]"
-        />
+        <div className="hero-contours" aria-hidden="true">
+          <span />
+          <span />
+          <span />
+          <span />
+        </div>
       </section>
 
       <section className="flex items-center justify-center bg-canvas px-5 py-12 sm:px-10">
@@ -43,7 +41,7 @@ export default function LoginPage() {
             width={155}
             height={64}
             priority
-            className="mb-10 h-16 w-auto object-contain object-left lg:hidden"
+            className="mb-10 h-16 w-auto object-contain object-left lg:hidden dark:brightness-0 dark:invert"
           />
           <p className="section-kicker">Bienvenido</p>
           <h2 className="mt-2 text-3xl font-semibold tracking-[-0.035em] text-ink">
