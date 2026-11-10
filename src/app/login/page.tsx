@@ -1,7 +1,6 @@
 import Image from "next/image";
 import { LoginForm } from "./login-form";
 import { BrandLogo } from "@/app/_components/brand-logo";
-import { ThemeChoices } from "@/app/_components/theme-control";
 
 export default function LoginPage() {
   return (
@@ -47,7 +46,6 @@ export default function LoginPage() {
             al taller.
           </p>
           <LoginForm />
-          <div className="mt-8 border-t border-line pt-5"><ThemeChoices /></div>
           <p className="mt-8 text-center text-xs leading-5 text-muted">
             Si no tienes acceso, solicita una cuenta al administrador del negocio.
           </p>

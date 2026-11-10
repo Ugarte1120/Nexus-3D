@@ -2,7 +2,6 @@
 
 import { Grid2X2, Menu, X } from "lucide-react";
 import { BrandLogo } from "@/app/_components/brand-logo";
-import { ThemeChoices } from "@/app/_components/theme-control";
 import { useEffect, useId, useRef, useState } from "react";
 import { DashboardNavigation } from "./dashboard-navigation";
 
@@ -78,7 +77,6 @@ export function MobileNavigation({ bottom = false, active = false }: { bottom?: 
             Menú de navegación
           </h2>
           <DashboardNavigation variant="mobile" onNavigate={() => dialogRef.current?.close()} />
-          <div className="mt-6 rounded-2xl bg-surface p-4 text-ink"><ThemeChoices /></div>
         </div>
       </dialog>
     </>
