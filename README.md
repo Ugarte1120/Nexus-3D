@@ -39,16 +39,30 @@ Runtime-ready copies of selected brand assets live in `public/brand/`.
 ## Current scope
 
 - Branded responsive dashboard shell.
-- Empty-state operational summary.
+- Live operational summary backed by PostgreSQL data.
 - Guided setup sequence for a new workshop.
-- Placeholder navigation for the planned modules.
-- PostgreSQL schema for business settings, technologies, printers, and inventory.
+- Responsive routed navigation for every operational module.
+- PostgreSQL workflows for workshop settings, inventory, catalog pricing,
+  customers, quotes, orders, production, payments, expenses, and cash balance.
 - Tested pricing calculation for production cost, failure reserve, commission,
   and target margin.
 - Private Supabase login, verified server sessions, and logout.
+- Administrator-only user management with manually shared, expiring invitations
+  and password-recovery links; no SMTP provider required.
+- Personal profiles with private avatar uploads and initials fallback.
+- Functional workshop configuration for business costs and printer management.
+- Guided product administration with multi-material recipes, live price previews,
+  Supabase Storage images, publication controls, and editable product records.
+- Public customer catalog at `/productos` with product detail pages, "price from"
+  messaging, and quote requests that flow into the internal quotations module.
 
-The initial persistence model covers business settings, printer technologies,
-printers, materials, and auditable inventory movements. Copy `.env.example` to a
-local secret file and provide the Supabase public configuration, `DATABASE_URL`,
-and `DIRECT_URL` before connecting to the hosted services. Public user signup is
-not exposed by the application.
+The persistence model covers business settings, printer technologies, printers,
+materials, products, customers, sales, production, and auditable inventory and
+financial movements. Copy `.env.example` to a local secret file and provide the
+Supabase public configuration, `DATABASE_URL`, and `DIRECT_URL` before connecting
+to the hosted services. Public user signup is not exposed by the application.
+
+Before enabling user management, follow [the activation guide](docs/user-management.md)
+to apply the migration, configure the explicit initial administrator and server
+secret, and disable signup in the hosted Supabase project.
+# Nexus-3D
