@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Calculator, ClipboardList, ExternalLink, Plus } from "lucide-react";
+import { ArrowRight, Calculator, ClipboardList, ExternalLink, PackagePlus, Sparkles } from "lucide-react";
 import { getPrisma } from "@/db/client";
 import { getPrimaryBusiness } from "@/db/primary-business";
 import { formatMoney } from "@/domain/operations/format";
@@ -61,14 +61,24 @@ export default async function Home() {
   }
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8 lg:px-10 lg:py-10">
-      <header><p className="section-kicker">Tu centro de operación</p><h2 className="mt-2 text-3xl font-semibold tracking-tight">¿Qué hacemos hoy?</h2><p className="mt-2 text-sm text-muted">Tus tareas del taller, a un toque.</p></header>
+      <section className="dashboard-welcome relative overflow-hidden rounded-[2rem] px-6 py-7 text-white shadow-[0_24px_70px_-35px_rgba(0,32,64,0.8)] sm:px-8 sm:py-9 lg:px-10 lg:py-11">
+        <div className="relative z-10 max-w-2xl">
+          <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-sky-200"><Sparkles aria-hidden="true" className="size-4" />Tu centro de operación</p>
+          <h2 className="mt-4 max-w-xl text-3xl font-semibold tracking-[-0.04em] sm:text-4xl lg:text-5xl">Convierte cada impresión en una mejor decisión.</h2>
+          <p className="mt-4 max-w-xl text-sm leading-6 text-sky-100/80 sm:text-base sm:leading-7">Materiales, costos, productos y pedidos en un solo lugar para que tu taller avance con claridad.</p>
+          <Link href="/calculadora" className="mt-6 inline-flex min-h-12 items-center gap-2 rounded-xl bg-accent-500 px-5 py-3 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition hover:bg-accent-400">Calcular un precio<ArrowRight aria-hidden="true" className="size-4" /></Link>
+        </div>
+        <div className="dashboard-welcome-shape" aria-hidden="true"><span /><span /><span /></div>
+      </section>
+
+      <header><p className="section-kicker">Siguiente paso</p><h2 className="mt-2 text-2xl font-semibold tracking-tight sm:text-3xl">¿Qué hacemos hoy?</h2><p className="mt-2 text-sm text-muted">Tus tareas del taller, a un toque.</p></header>
       <nav aria-label="Acciones frecuentes" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
-          { href: "/calculadora", label: "Calcular precio", icon: Calculator },
-          { href: "/catalogo/nuevo", label: "Crear producto", icon: Plus },
-          { href: "/pedidos", label: "Ver pedidos", icon: ClipboardList },
-          { href: "/productos", label: "Catálogo público", icon: ExternalLink },
-        ].map(({ href, label, icon: Icon }) => <Link key={href} href={href} className="surface-card flex min-h-24 flex-col justify-center gap-3 p-4 text-sm font-semibold text-brand-800 transition hover:border-brand-300"><Icon aria-hidden="true" className="size-6" />{label}</Link>)}
+          { href: "/calculadora", label: "Calcular precio", hint: "Costo real y margen", icon: Calculator, tone: "blue" },
+          { href: "/catalogo/nuevo", label: "Crear producto", hint: "Añade una pieza", icon: PackagePlus, tone: "orange" },
+          { href: "/pedidos", label: "Ver pedidos", hint: "Revisa avances", icon: ClipboardList, tone: "green" },
+          { href: "/productos", label: "Catálogo público", hint: "Lo que verá tu cliente", icon: ExternalLink, tone: "slate" },
+        ].map(({ href, label, hint, icon: Icon, tone }) => <Link key={href} href={href} className="dashboard-action-card group flex min-h-28 flex-col justify-between p-4 transition hover:-translate-y-0.5 sm:p-5"><span className={`dashboard-action-icon ${tone}`}><Icon aria-hidden="true" className="size-5" /></span><span><strong className="block text-sm font-semibold text-ink">{label}</strong><span className="mt-1 block text-xs text-muted">{hint}</span></span></Link>)}
       </nav>
 
       <section aria-labelledby="summary-title">
@@ -83,7 +93,7 @@ export default async function Home() {
         </div>
         <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           {summary.map((item, index) => (
-            <Link href={["/pedidos", "/produccion", "/inventario", "/finanzas"][index]} key={item.label} className="surface-card p-4 sm:p-5">
+            <Link href={["/pedidos", "/produccion", "/inventario", "/finanzas"][index]} key={item.label} className={`dashboard-metric-card metric-${index} p-4 sm:p-5`}>
               <div className="flex items-start justify-between gap-4">
                 <p className="text-sm font-medium text-muted">{item.label}</p>
                 <span
@@ -144,25 +154,13 @@ export default async function Home() {
           </div>
         </details>
 
-        <aside className="surface-card p-6">
-          <div className="grid size-11 place-items-center rounded-2xl bg-accent-100 text-sm font-extrabold text-accent-700">
-            $
-          </div>
-          <p className="section-kicker mt-6">Calculadora</p>
-          <h2 className="section-title">El precio empieza por el costo real</h2>
-          <p className="mt-3 text-sm leading-6 text-muted">
-            Incluye material, tiempo de máquina, energía, trabajo, desperdicio y
-            margen antes de cotizar.
-          </p>
-          <Link
-            href="/calculadora"
-            className="mt-6 inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-700 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-800"
-          >
-            Abrir calculadora
-          </Link>
-          <p className="mt-3 text-center text-xs text-muted">
-            Cotiza sin crear un producto ni guardar registros
-          </p>
+        <aside className="dashboard-tip relative overflow-hidden rounded-3xl p-6 text-white">
+          <Calculator aria-hidden="true" className="relative z-10 size-7 text-sky-200" />
+          <p className="relative z-10 section-kicker mt-6 text-sky-200">Calculadora</p>
+          <h2 className="relative z-10 mt-2 text-xl font-semibold">El precio empieza por el costo real</h2>
+          <p className="relative z-10 mt-3 text-sm leading-6 text-sky-100/75">Incluye material, tiempo de máquina, energía, trabajo, desperdicio y margen antes de cotizar.</p>
+          <Link href="/calculadora" className="relative z-10 mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-brand-900 transition hover:bg-sky-50">Abrir calculadora<ArrowRight aria-hidden="true" className="size-4" /></Link>
+          <span className="dashboard-tip-glow" aria-hidden="true" />
         </aside>
       </section>
     </div>

@@ -72,9 +72,6 @@ export function UserMenu({ user }: { user: { id: string; name: string; email: st
   return (
     <div
       ref={containerRef}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false);
-      }}
       className="relative flex shrink-0 items-center gap-3"
     >
       <div className="hidden text-right md:block">
@@ -113,7 +110,7 @@ export function UserMenu({ user }: { user: { id: string; name: string; email: st
             <p className="mt-0.5 text-xs text-muted">{user.email}</p>
             <p className="mt-0.5 text-xs text-muted">Administrador</p>
           </div>
-          <Link href="/perfil" role="menuitem" onNavigate={() => setOpen(false)} className="mt-1.5 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-brand-800 hover:bg-brand-50">
+          <Link href="/perfil" role="menuitem" onClick={() => setOpen(false)} onNavigate={() => setOpen(false)} className="mt-1.5 flex min-h-11 items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold text-brand-800 hover:bg-brand-50">
             <UserRound aria-hidden="true" className="size-4" />Mi perfil
           </Link>
           <ThemeMenuOptions />

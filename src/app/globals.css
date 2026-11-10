@@ -175,6 +175,63 @@ button {
   background: radial-gradient(ellipse at 100% 0%, #007bb7 0%, transparent 65%), linear-gradient(115deg, #001f3d, #004f78);
 }
 
+.dashboard-welcome {
+  background: radial-gradient(circle at 88% 12%, rgb(0 145 215 / 55%), transparent 34%), linear-gradient(120deg, var(--brand-950), var(--brand-900) 60%, #006c9e);
+}
+
+.dashboard-welcome::before {
+  position: absolute;
+  inset: 0;
+  background-image: linear-gradient(rgb(117 201 233 / 12%) 1px, transparent 1px), linear-gradient(90deg, rgb(117 201 233 / 12%) 1px, transparent 1px);
+  background-size: 3rem 3rem;
+  content: "";
+  mask-image: radial-gradient(circle at 85% 50%, black, transparent 62%);
+}
+
+.dashboard-welcome-shape {
+  position: absolute;
+  right: -7rem;
+  bottom: -13rem;
+  width: min(32rem, 60vw);
+  aspect-ratio: 1;
+  transform: rotate(38deg);
+  pointer-events: none;
+}
+
+.dashboard-welcome-shape span {
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(117 201 233 / 28%);
+  border-radius: 35% 50% 40% 55%;
+}
+
+.dashboard-welcome-shape span:nth-child(2) { inset: 3rem; border-color: rgb(255 255 255 / 16%); }
+.dashboard-welcome-shape span:nth-child(3) { inset: 6rem; border-color: rgb(255 173 69 / 38%); }
+
+.dashboard-action-card {
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--surface);
+  box-shadow: var(--card-shadow);
+}
+
+.dashboard-action-card:hover { border-color: var(--brand-300); box-shadow: 0 18px 35px -28px rgb(0 31 61 / 70%); }
+
+.dashboard-action-icon { display: grid; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: .85rem; }
+.dashboard-action-icon.blue { background: var(--brand-50); color: var(--brand-text-strong); }
+.dashboard-action-icon.orange { background: var(--accent-100); color: var(--accent-700); }
+.dashboard-action-icon.green { background: var(--success-soft); color: var(--success-text); }
+.dashboard-action-icon.slate { background: var(--neutral-soft); color: var(--brand-text-strong); }
+
+.dashboard-metric-card { border: 1px solid var(--line); border-radius: 1.25rem; background: var(--surface); box-shadow: var(--card-shadow); }
+.dashboard-metric-card::before { display: block; width: 2.5rem; height: .25rem; margin-bottom: 1rem; border-radius: 999px; background: var(--brand-500); content: ""; }
+.dashboard-metric-card.metric-1::before { background: var(--accent-500); }
+.dashboard-metric-card.metric-2::before { background: var(--success-text); }
+.dashboard-metric-card.metric-3::before { background: var(--brand-700); }
+
+.dashboard-tip { background: linear-gradient(135deg, var(--brand-950), var(--brand-800)); box-shadow: 0 20px 50px -35px rgb(0 31 61 / 80%); }
+.dashboard-tip-glow { position: absolute; right: -5rem; bottom: -6rem; width: 15rem; height: 15rem; border: 1px solid rgb(117 201 233 / 25%); border-radius: 40%; transform: rotate(35deg); box-shadow: 0 0 0 2rem rgb(117 201 233 / 7%), 0 0 0 4rem rgb(117 201 233 / 5%); }
+
 .catalog-intro::after {
   position: absolute;
   inset: -5rem -10rem auto auto;
