@@ -3,10 +3,13 @@
 import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { isNavigationItemActive, navigationItems } from "./navigation";
+import type { PendingCounts } from "@/domain/operations/pending-counts";
+import { PendingBadge } from "./pending-badge";
 
 type DashboardNavigationProps = {
   variant: "desktop" | "mobile";
   onNavigate?: () => void;
+  pendingCounts: PendingCounts;
 };
 
 function NavigationPendingIndicator() {
@@ -25,7 +28,7 @@ function NavigationPendingIndicator() {
   );
 }
 
-export function DashboardNavigation({ variant, onNavigate }: DashboardNavigationProps) {
+export function DashboardNavigation({ variant, onNavigate, pendingCounts }: DashboardNavigationProps) {
   const pathname = usePathname();
   const isDesktop = variant === "desktop";
 
@@ -61,6 +64,7 @@ export function DashboardNavigation({ variant, onNavigate }: DashboardNavigation
               <Icon aria-hidden="true" className="size-[18px]" strokeWidth={2} />
             </span>
             {item.label}
+            <PendingBadge count={pendingCounts[item.href]} />
             <NavigationPendingIndicator />
           </Link>
         );

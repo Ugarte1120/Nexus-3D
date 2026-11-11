@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
+import { revalidatePath } from "next/cache";
 
 const mocks = vi.hoisted(() => ({
   transaction: vi.fn(), auth: vi.fn(),
@@ -147,6 +148,7 @@ describe("production scheduling and terminal states", () => {
   });
   it("consumes exact quantities and marks a fully produced order ready", async () => {
     await updateProductionStatus(statusForm("COMPLETED"));
+    expect(revalidatePath).toHaveBeenCalledWith("/(dashboard)", "layout");
     expect(mocks.tx.inventoryMovement.create.mock.calls[0][0].data.quantityDelta.toString()).toBe("-0.2");
     expect(mocks.tx.order.update).toHaveBeenCalledWith({ where: { id: "order" }, data: { status: "READY" } });
   });
@@ -172,6 +174,7 @@ describe("manual stock and related order states", () => {
   });
   it("allows withdrawing the exact stock and rejects sub-storage precision", async () => {
     await addInventoryMovement(form({ materialId: "material", type: "CONSUMPTION", quantity: "1" }));
+    expect(revalidatePath).toHaveBeenCalledWith("/(dashboard)", "layout");
     expect(mocks.tx.inventoryMovement.create.mock.calls[0][0].data.quantityDelta).toBe("-1");
     await expect(addInventoryMovement(form({ materialId: "material", type: "WASTE", quantity: "0.0001" }))).rejects.toThrow("decimal places");
   });
@@ -187,9 +190,21 @@ describe("manual stock and related order states", () => {
     mocks.tx.order.findFirst.mockResolvedValue({ status: "COMPLETED", items: [] });
     await expect(updateOrderStatus(form({ orderId: "order", status: "CONFIRMED" }))).rejects.toThrow("no pueden reabrirse");
   });
+  it("refreshes shared badges immediately when a ready order is delivered", async () => {
+    mocks.tx.order.findFirst.mockResolvedValue({ id: "order", status: "READY", items: [
+      { quantity: 1, productionJobs: [{ status: "COMPLETED", quantity: 1 }] },
+    ] });
+    await updateOrderStatus(form({ orderId: "order", status: "COMPLETED" }));
+    expect(revalidatePath).toHaveBeenCalledWith("/(dashboard)", "layout");
+  });
 });
 
 describe("idempotent quote conversion", () => {
+  it("refreshes shared badges when a new public request is contacted", async () => {
+    mocks.tx.quoteRequest.findFirst.mockResolvedValue({ id: "request", status: "NEW" });
+    await updateQuoteRequestStatus(form({ requestId: "request", status: "CONTACTED" }));
+    expect(revalidatePath).toHaveBeenCalledWith("/(dashboard)", "layout");
+  });
   it("does not convert an already-converted public request twice", async () => {
     mocks.tx.quoteRequest.findFirst.mockResolvedValue({ status: "CONVERTED" });
     await convertQuoteRequest(form({ requestId: "request" }));

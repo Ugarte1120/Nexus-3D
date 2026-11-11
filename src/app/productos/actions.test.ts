@@ -13,7 +13,7 @@ import { submitQuoteRequest } from "./actions";
 
 function request() {
   const data = new FormData();
-  Object.entries({ productId: "product", name: "Customer", email: "person@example.com", quantity: "1" }).forEach(([key, value]) => data.set(key, value));
+  Object.entries({ productId: "product", name: "Customer", email: "person@example.com", phone: "5512345678", quantity: "1" }).forEach(([key, value]) => data.set(key, value));
   return data;
 }
 
@@ -26,6 +26,24 @@ beforeEach(() => {
 });
 
 describe("public quote submissions", () => {
+  it.each([null, "", "   "])("requires a phone even with a valid email (phone: %s)", async phone => {
+    const data = request();
+    if (phone === null) data.delete("phone"); else data.set("phone", phone);
+    expect(await submitQuoteRequest({}, data)).toEqual({ status: "error", message: "Ingresa tu número telefónico para poder contactarte." });
+    expect(mocks.rateLimit).not.toHaveBeenCalled();
+    expect(mocks.product.findFirst).not.toHaveBeenCalled();
+    expect(mocks.quoteRequest.create).not.toHaveBeenCalled();
+  });
+  it("allows a valid phone without an email", async () => {
+    const data = request(); data.delete("email");
+    expect((await submitQuoteRequest({}, data)).status).toBe("success");
+    expect(mocks.quoteRequest.create).toHaveBeenCalledWith({ data: expect.objectContaining({ phone: "5512345678", email: null }) });
+  });
+  it("still rejects an invalid phone before persistence", async () => {
+    const data = request(); data.set("phone", "123");
+    expect(await submitQuoteRequest({}, data)).toEqual({ status: "error", message: "Ingresa un teléfono válido." });
+    expect(mocks.quoteRequest.create).not.toHaveBeenCalled();
+  });
   it("rejects rate-limited submissions before querying the product or inserting", async () => {
     mocks.rateLimit.mockResolvedValue(false);
     expect((await submitQuoteRequest({}, request())).status).toBe("error");

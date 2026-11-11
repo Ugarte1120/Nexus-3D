@@ -24,8 +24,8 @@ export async function submitQuoteRequest(
     const email = optionalFormText(formData, "email", 200)?.toLowerCase() ?? null;
     const phone = optionalFormText(formData, "phone", 40);
     const quantity = formNumber(formData, "quantity", { integer: true, positive: true });
-    if (!email && !phone) {
-      return { status: "error", message: "Ingresa al menos un correo o teléfono." };
+    if (!phone) {
+      return { status: "error", message: "Ingresa tu número telefónico para poder contactarte." };
     }
     if (email && !/^\S+@\S+\.\S+$/.test(email)) {
       return { status: "error", message: "Ingresa un correo válido." };

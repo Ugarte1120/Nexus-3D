@@ -140,6 +140,17 @@ button {
   cursor: pointer;
 }
 
+@keyframes quote-confirmation-enter {
+  from { opacity: 0; transform: translateY(12px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quote-confirmation[open] {
+    animation: quote-confirmation-enter 180ms ease-out;
+  }
+}
+
 /* Allow intrinsic content (notably selects and long names) to shrink in layouts. */
 :where(.grid, .flex) > * {
   min-width: 0;

@@ -42,6 +42,11 @@ Runtime-ready copies of selected brand assets live in `public/brand/`.
 - Live operational summary backed by PostgreSQL data.
 - Guided setup sequence for a new workshop.
 - Responsive routed navigation for every operational module.
+- Pending-count badges on desktop and mobile navigation, including a combined
+  badge on mobile **More** for sections outside the bottom bar. Zero counts are
+  hidden and visual counts above 99 show `99+`. Counts refresh after operational
+  changes, every 60 seconds while visible, and immediately on returning to the app.
+  Opening a section does not clear its badge.
 - PostgreSQL workflows for workshop settings, inventory, catalog pricing,
   customers, quotes, orders, production, payments, expenses, and cash balance.
 - Tested pricing calculation for production cost, failure reserve, commission,
@@ -58,6 +63,15 @@ Runtime-ready copies of selected brand assets live in `public/brand/`.
 - Public customer catalog at `/productos` with product detail pages, "price from"
   messaging, and quote requests that flow into the internal quotations module.
 
+### Pending-count rules
+
+| Section | Counted work |
+| --- | --- |
+| Quotes | New public requests, draft quotes, and accepted quotes without an order. |
+| Orders | Pending confirmation or ready for delivery. |
+| Production | Queued, paused, or failed jobs on orders that are not completed/cancelled. |
+| Inventory | Active materials at or below the reorder point, using all inventory movements. |
+
 The persistence model covers business settings, printer technologies, printers,
 materials, products, customers, sales, production, and auditable inventory and
 financial movements. Copy `.env.example` to a local secret file and provide the
@@ -72,4 +86,6 @@ Before deploying operational writes, follow [the production hardening guide](doc
 for migration preflight, deployment order, upload limits, and acceptance checks.
 The [image upload guide](docs/product-image-uploads.md) covers Storage permissions,
 retries, cleanup, and the Vercel-compatible upload contract.
+The [quotation workflow guide](docs/quotation-workflow.md) covers prospect review,
+editable proposals, Nexus-branded PDFs, customer acceptance and migration activation.
 # Nexus-3D

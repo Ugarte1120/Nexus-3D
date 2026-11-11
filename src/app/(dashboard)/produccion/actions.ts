@@ -44,7 +44,7 @@ export async function createProductionJob(formData: FormData) {
     });
     await tx.order.update({ where: { id: item.orderId }, data: { status: "IN_PRODUCTION" } });
   });
-  revalidatePath("/produccion");
+  revalidatePath("/(dashboard)", "layout");
   revalidatePath("/pedidos");
 }
 
@@ -118,7 +118,7 @@ export async function updateProductionStatus(formData: FormData) {
       }
     }
   });
-  revalidatePath("/produccion");
+  revalidatePath("/(dashboard)", "layout");
   revalidatePath("/inventario");
   revalidatePath("/pedidos");
 }

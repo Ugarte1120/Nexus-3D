@@ -1,32 +1,31 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@/db/client";
 import { requirePrimaryBusiness } from "@/db/primary-business";
-import { formatMoney, shortId } from "@/domain/operations/format";
 import { requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user";
-import { convertQuoteRequest, convertQuoteToOrder, createCustomer, createQuote, updateQuoteRequestStatus, updateQuoteStatus } from "./actions";
-import { FormField } from "../_components/form-field";
-import { SubmitButton } from "../_components/submit-button";
+import { quoteTotal } from "@/domain/quotes/workflow";
+import { NewQuote } from "./_components/new-quote";
+import { QuoteInbox } from "./_components/quote-inbox";
 
 export const metadata: Metadata = { title: "Cotizaciones" };
-const input = "h-12 w-full rounded-xl border border-line bg-surface px-3 text-base font-normal";
-const labels = { DRAFT:"Borrador", SENT:"Enviada", ACCEPTED:"Aceptada", REJECTED:"Rechazada", EXPIRED:"Vencida" } as const;
-const requestLabels = { NEW:"Nueva", CONTACTED:"Contactada", CONVERTED:"Convertida", CLOSED:"Cerrada" } as const;
 
 export default async function QuotesPage() {
-  await requireAuthenticatedUser(); const business=await requirePrimaryBusiness(); const prisma=getPrisma();
-  const [customers,products,quotes,requests]=await Promise.all([
-    prisma.customer.findMany({where:{businessId:business.id},orderBy:{name:"asc"}}),
-    prisma.product.findMany({where:{businessId:business.id,isActive:true},orderBy:{name:"asc"}}),
-    prisma.quote.findMany({where:{businessId:business.id},include:{customer:true,items:true,order:true},orderBy:{createdAt:"desc"}}),
-    prisma.quoteRequest.findMany({where:{businessId:business.id},include:{product:true},orderBy:{createdAt:"desc"},take:50}),
+  await requireAuthenticatedUser();
+  const business = await requirePrimaryBusiness();
+  const prisma = getPrisma();
+  const [customers, products, quotes, requests] = await Promise.all([
+    prisma.customer.findMany({ where: { businessId: business.id }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.product.findMany({ where: { businessId: business.id, isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
+    prisma.quote.findMany({ where: { businessId: business.id }, select: {
+      id: true, status: true, issuedAt: true, contactName: true, contactEmail: true, contactPhone: true, createdAt: true,
+      customer: { select: { name: true, email: true, phone: true } }, order: { select: { id: true } },
+      items: { select: { id: true, description: true, quantity: true, unitPrice: true, imageUrl: true }, orderBy: { id: "asc" } },
+    }, orderBy: { createdAt: "desc" } }),
+    prisma.quoteRequest.findMany({ where: { businessId: business.id }, include: { product: { select: { name: true, images: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 1, select: { publicUrl: true } } } } }, orderBy: { createdAt: "desc" } }),
   ]);
-  return <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8 lg:px-10 lg:py-10">
-    <header><p className="section-kicker">Ventas</p><h2 className="mt-2 text-3xl font-semibold">Clientes y cotizaciones</h2></header>
-    <section className="surface-card overflow-hidden"><div className="border-b border-line px-6 py-5"><p className="section-kicker">Catálogo público</p><h3 className="section-title">Solicitudes recibidas</h3></div>{requests.length?<div className="divide-y divide-line">{requests.map(request=><article key={request.id} className="grid gap-4 px-6 py-5 lg:grid-cols-[1fr_auto] lg:items-center"><div><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">{request.name}</h4><span className="rounded-full bg-accent-100 px-2.5 py-1 text-xs font-semibold text-accent-700">{requestLabels[request.status]}</span></div><p className="mt-1 text-sm text-muted">{request.quantity} × {request.product.name} · {request.email||request.phone}</p>{request.message?<p className="mt-2 text-sm leading-6 text-muted">{request.message}</p>:null}</div><div className="flex flex-wrap gap-2"><form action={updateQuoteRequestStatus} className="flex gap-2"><input type="hidden" name="requestId" value={request.id}/><select name="status" defaultValue={request.status} className={input}>{Object.entries(requestLabels).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select><button className="rounded-lg border border-line px-3 text-xs font-semibold">Actualizar</button></form>{request.status!=="CONVERTED"?<form action={convertQuoteRequest}><input type="hidden" name="requestId" value={request.id}/><button className="h-10 rounded-lg bg-brand-950 px-3 text-xs font-bold text-white">Crear cotización</button></form>:null}</div></article>)}</div>:<p className="px-6 py-10 text-center text-sm text-muted">Aún no hay solicitudes desde el catálogo público.</p>}</section>
-    <div className="grid gap-6 xl:grid-cols-2">
-      <details className="surface-card p-5"><summary className="cursor-pointer font-semibold text-brand-800">+ Nuevo cliente</summary><form action={createCustomer} className="mt-5 grid gap-4 sm:grid-cols-2"><FormField label="Nombre"><input name="name" required autoComplete="name" className={input}/></FormField><FormField label="Correo (opcional)"><input name="email" type="email" autoComplete="email" className={input}/></FormField><FormField label="Teléfono (opcional)"><input name="phone" type="tel" autoComplete="tel" className={input}/></FormField><FormField label="Notas (opcional)"><input name="notes" className={input}/></FormField><div className="sm:col-span-2"><SubmitButton>Guardar cliente</SubmitButton></div></form></details>
-      <details className="surface-card p-5"><summary className="cursor-pointer font-semibold text-brand-800">+ Nueva cotización</summary><form action={createQuote} className="mt-5 grid gap-4 sm:grid-cols-2"><FormField label="Cliente"><select name="customerId" required defaultValue="" className={input}><option value="" disabled>Selecciona un cliente</option>{customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></FormField><FormField label="Producto"><select name="productId" required defaultValue="" className={input}><option value="" disabled>Selecciona un producto</option>{products.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></FormField><FormField label="Cantidad de unidades"><input name="quantity" type="number" inputMode="numeric" min="1" step="1" defaultValue="1" required className={input}/></FormField><FormField label="Válida hasta (opcional)"><input name="validUntil" type="date" className={input}/></FormField><FormField label="Notas (opcional)" className="sm:col-span-2"><input name="notes" className={input}/></FormField><div className="sm:col-span-2"><SubmitButton disabled={!customers.length||!products.length}>Crear cotización</SubmitButton></div></form></details>
-    </div>
-    <section className="surface-card divide-y divide-line overflow-hidden">{quotes.length?quotes.map(quote=>{const total=quote.items.reduce((s,i)=>s+Number(i.unitPrice)*i.quantity,0);return <article key={quote.id} className="grid gap-4 px-6 py-5 lg:grid-cols-[1fr_auto] lg:items-center"><div><p className="text-xs font-bold text-brand-700">COT-{shortId(quote.id)}</p><h3 className="mt-1 font-semibold">{quote.customer?.name||"Sin cliente"}</h3><p className="mt-1 text-sm text-muted">{quote.items.map(i=>`${i.quantity} × ${i.description}`).join(", ")}</p><p className="mt-2 font-bold">{formatMoney(total,business.currencyCode)}</p></div><div className="flex flex-wrap gap-2"><form action={updateQuoteStatus} className="flex gap-2"><input type="hidden" name="quoteId" value={quote.id}/><select name="status" defaultValue={quote.status} className={input}>{Object.entries(labels).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select><button className="rounded-lg border border-line px-3 text-xs font-semibold">Actualizar</button></form>{quote.status==="ACCEPTED"&&!quote.order&&<form action={convertQuoteToOrder}><input type="hidden" name="quoteId" value={quote.id}/><button className="h-10 rounded-lg bg-accent-500 px-3 text-xs font-bold text-on-accent">Crear pedido</button></form>}</div></article>;}):<p className="p-12 text-center text-sm text-muted">Crea la primera cotización.</p>}</section>
+  const date = (value: Date) => value.toLocaleDateString("es-MX", { timeZone: "UTC" });
+  return <div className="mx-auto max-w-7xl space-y-7 px-5 py-8 md:px-8 lg:px-10 lg:py-10">
+    <header><p className="section-kicker">Ventas · Nexus</p><h2 className="mt-2 text-3xl font-semibold">Cotizaciones</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-muted">De la primera consulta al pedido. Prepara propuestas profesionales y da seguimiento a cada oportunidad.</p></header>
+    <NewQuote customers={customers} products={products} />
+    <QuoteInbox currency={business.currencyCode} requests={requests.map(request => ({ id: request.id, name: request.name, contact: [request.email, request.phone].filter(Boolean).join(" · "), product: request.product.name, quantity: request.quantity, date: date(request.createdAt), imageUrl: request.product.images[0]?.publicUrl ?? null, status: request.status }))} quotes={quotes.map(quote => ({ id: quote.id, name: quote.contactName ?? quote.customer?.name ?? "Sin cliente", contact: [quote.contactEmail ?? quote.customer?.email, quote.contactPhone ?? quote.customer?.phone].filter(Boolean).join(" · "), product: quote.items.map(item => item.description).join(", "), quantity: quote.items.reduce((s, item) => s + item.quantity, 0), date: date(quote.createdAt), imageUrl: quote.items[0]?.imageUrl ?? null, status: quote.status, issued: Boolean(quote.issuedAt), total: quoteTotal(quote.items.map(item => ({ ...item, unitPrice: item.unitPrice.toString() }))), orderId: quote.order?.id }))} />
   </div>;
 }

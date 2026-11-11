@@ -326,16 +326,42 @@ model Quote {
   status     QuoteStatus @default(DRAFT)
   validUntil DateTime?   @db.Date
   notes      String?
+  contactName String?     @db.VarChar(140)
+  contactEmail String?    @db.VarChar(200)
+  contactPhone String?    @db.VarChar(40)
+  requestId   String?     @unique @db.Uuid
+  originalMessage String?
+  internalNotes String?
+  deliveryTerms String?
+  paymentTerms String?
+  revision    Int        @default(1)
+  issuedPdf   Bytes?
+  issuedAt    DateTime?  @db.Timestamptz(3)
   createdAt  DateTime    @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime    @updatedAt @db.Timestamptz(3)
   business   Business    @relation(fields: [businessId], references: [id], onDelete: Cascade)
   customer   Customer?   @relation(fields: [customerId], references: [id], onDelete: SetNull)
   items      QuoteItem[]
   order      Order?
+  request    QuoteRequest? @relation(fields: [requestId], references: [id], onDelete: SetNull)
+  activity   QuoteActivity[]
+  shareLinks QuoteShareLink[]
 
   @@index([businessId, status, createdAt])
   @@index([customerId])
   @@map("quotes")
+}
+
+model QuoteShareLink {
+  id        String   @id @default(uuid()) @db.Uuid
+  quoteId   String   @db.Uuid
+  tokenHash String   @unique @db.Char(64)
+  expiresAt DateTime @db.Timestamptz(3)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId, expiresAt])
+  @@map("quote_share_links")
 }
 
 model QuoteItem {
@@ -345,12 +371,25 @@ model QuoteItem {
   description String   @db.VarChar(240)
   quantity    Int
   unitPrice   Decimal  @db.Decimal(12, 2)
+  imagePath   String?  @db.VarChar(500)
+  imageUrl    String?  @db.VarChar(1000)
   quote       Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
   product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
 
   @@index([quoteId])
   @@index([productId])
   @@map("quote_items")
+}
+
+model QuoteActivity {
+  id        String   @id @default(uuid()) @db.Uuid
+  quoteId   String   @db.Uuid
+  label     String   @db.VarChar(240)
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+  quote     Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId, createdAt])
+  @@map("quote_activity")
 }
 
 model Order {
@@ -455,6 +494,7 @@ model QuoteRequest {
   updatedAt  DateTime           @updatedAt @db.Timestamptz(3)
   business   Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
   product    Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quote      Quote?
 
   @@index([businessId, status, createdAt])
   @@index([productId])

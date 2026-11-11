@@ -34,7 +34,7 @@ export async function createOrder(formData: FormData) {
       },
     },
   });
-  revalidatePath("/pedidos");
+  revalidatePath("/(dashboard)", "layout");
 }
 
 export async function updateOrderStatus(formData: FormData) {
@@ -69,6 +69,6 @@ export async function updateOrderStatus(formData: FormData) {
     }
     await tx.order.update({ where: { id: order.id }, data: { status: status as OrderStatus } });
   });
-  revalidatePath("/pedidos");
+  revalidatePath("/(dashboard)", "layout");
   revalidatePath("/");
 }

@@ -5,6 +5,8 @@ import { UserMenu } from "./_components/user-menu";
 import { MobileBottomNavigation } from "./_components/mobile-bottom-navigation";
 import { BrandLogo } from "@/app/_components/brand-logo";
 import { requireAdministrator } from "@/lib/auth/require-authenticated-user";
+import { getPendingCounts } from "@/db/pending-counts";
+import { DashboardRefresh } from "./_components/dashboard-refresh";
 
 export default async function DashboardLayout({
   children,
@@ -12,8 +14,10 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }>) {
   const profile = await requireAdministrator();
+  const pendingCounts = await getPendingCounts(profile.businessId);
   return (
     <div className="dashboard-shell min-h-screen bg-canvas text-ink">
+      <DashboardRefresh />
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-72 flex-col border-r border-white/10 bg-brand-950 px-5 py-6 text-white lg:flex">
         <div className="flex h-16 items-center px-2">
           <Image
@@ -26,7 +30,7 @@ export default async function DashboardLayout({
           />
         </div>
 
-        <DashboardNavigation variant="desktop" />
+        <DashboardNavigation variant="desktop" pendingCounts={pendingCounts} />
       </aside>
 
       <main className="min-h-screen min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-72">
@@ -40,7 +44,7 @@ export default async function DashboardLayout({
 
         {children}
       </main>
-      <MobileBottomNavigation />
+      <MobileBottomNavigation pendingCounts={pendingCounts} />
     </div>
   );
 }

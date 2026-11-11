@@ -32,7 +32,7 @@ export async function createMaterial(formData: FormData) {
       }).toString(),
     },
   });
-  revalidatePath("/inventario");
+  revalidatePath("/(dashboard)", "layout");
 }
 
 export async function addInventoryMovement(formData: FormData) {
@@ -72,5 +72,5 @@ export async function addInventoryMovement(formData: FormData) {
       },
     });
   });
-  revalidatePath("/inventario");
+  revalidatePath("/(dashboard)", "layout");
 }

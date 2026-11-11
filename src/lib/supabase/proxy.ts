@@ -4,6 +4,8 @@ import { getSupabasePublicEnv } from "./env";
 
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
+  // Public bearer-link PDFs do not need an administrator session or auth refresh.
+  if (/^\/cotizacion\/[^/]+\/?$/.test(request.nextUrl.pathname)) return response;
   const { url, publishableKey } = getSupabasePublicEnv();
 
   const supabase = createServerClient(url, publishableKey, {
@@ -35,7 +37,7 @@ export async function updateSession(request: NextRequest) {
     request.nextUrl.pathname.startsWith("/productos/");
 
   if (!data?.claims && !isPublicRoute) {
-    if (request.nextUrl.pathname.startsWith("/api/")) {
+    if (request.nextUrl.pathname.startsWith("/api/") || /^\/cotizaciones\/[^/]+\/pdf$/.test(request.nextUrl.pathname)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401, headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" } });
     }
     const loginUrl = request.nextUrl.clone();

@@ -6,6 +6,7 @@ import { requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user"
 import { addInventoryMovement, createMaterial } from "./actions";
 import { FormField } from "../_components/form-field";
 import { SubmitButton } from "../_components/submit-button";
+import { getInventoryLevels } from "@/db/inventory-levels";
 
 export const metadata: Metadata = { title: "Inventario" };
 const input = "h-12 w-full rounded-xl border border-line bg-surface px-3 text-base font-normal text-ink";
@@ -15,14 +16,15 @@ export default async function InventoryPage() {
   await requireAuthenticatedUser();
   const business = await requirePrimaryBusiness();
   const prisma = getPrisma();
-  const [materials, technologies] = await Promise.all([
+  const [materials, technologies, levels] = await Promise.all([
     prisma.material.findMany({
       where: { businessId: business.id, isActive: true },
-      include: { inventoryMovements: { orderBy: { occurredAt: "desc" }, take: 5 } },
       orderBy: { name: "asc" },
     }),
     prisma.technologyProfile.findMany({ where: { isActive: true }, orderBy: { name: "asc" } }),
+    getInventoryLevels(business.id),
   ]);
+  const levelsById = new Map(levels.map(level => [level.id, level]));
 
   return (
     <div className="mx-auto max-w-7xl space-y-8 px-5 py-8 md:px-8 lg:px-10 lg:py-10">
@@ -59,8 +61,9 @@ export default async function InventoryPage() {
       <section className="surface-card overflow-hidden">
         <div className="border-b border-line px-6 py-5"><h3 className="section-title">Existencias</h3></div>
         {materials.length ? <div className="divide-y divide-line">{materials.map((material) => {
-          const stock = material.inventoryMovements.reduce((sum, movement) => sum + Number(movement.quantityDelta), 0);
-          const low = stock <= Number(material.reorderPoint);
+          const level = levelsById.get(material.id);
+          const stock = Number(level?.stock ?? 0);
+          const low = level?.low ?? true;
           return <article key={material.id} className="grid gap-3 px-6 py-5 md:grid-cols-[1fr_auto_auto] md:items-center">
             <div><h4 className="font-semibold">{material.name}</h4><p className="mt-1 text-xs text-muted">{[material.brand, material.color, material.category].filter(Boolean).join(" · ")}</p></div>
             <div className="text-right"><p className={`text-lg font-bold ${low ? "text-red-600" : "text-ink"}`}>{stock.toFixed(3)} {unitLabels[material.unit]}</p><p className="text-xs text-muted">Reposición: {Number(material.reorderPoint).toFixed(2)} {unitLabels[material.unit]}</p></div>
