@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Prisma } from "@/generated/prisma/client";
 
 const mocks = vi.hoisted(() => ({
@@ -33,6 +33,8 @@ const quote = (status = "SENT") => ({
 });
 const statusForm = (status = "ACCEPTED") => form({ quoteId: "quote", status, revision: "1" });
 const editForm = () => form({ quoteId: "quote", revision: "1", itemId: "item", "description-item": "Custom product", "price-item": "12.50", "quantity-item": "3", contactName: "Client", contactEmail: "client@example.com", notes: "Public observation", paymentTerms: "50% deposit" });
+
+afterEach(() => vi.useRealTimers());
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -120,6 +122,24 @@ describe("prospect-first quotation acceptance", () => {
 });
 
 describe("draft editing and immutable issuance", () => {
+  it.each(["issue", "send"])("assigns and snapshots five-day validity on first %s, not from a stale draft date", async (intent) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-12T02:00:00Z"));
+    const draft = { ...quote("DRAFT"), validUntil: new Date("2000-01-01T00:00:00Z") };
+    mocks.detail.mockResolvedValue(draft);
+    mocks.tx.quote.findFirst.mockResolvedValue(draft);
+    if (intent === "issue") await issueQuotePdf(form({ quoteId: "quote", revision: "1" }));
+    else await updateQuoteStatus(statusForm("SENT"));
+    const validUntil = new Date("2026-11-16T00:00:00Z");
+    expect(mocks.render).toHaveBeenCalledWith(expect.objectContaining({ validUntil }), new Date("2026-11-12T02:00:00Z"), false);
+    expect(mocks.tx.quote.update.mock.calls[0][0].data).toMatchObject({ validUntil, issuedAt: new Date("2026-11-12T02:00:00Z") });
+  });
+  it("does not reissue an already issued PDF or extend its validity", async () => {
+    mocks.detail.mockResolvedValue({ ...quote("DRAFT"), issuedAt: new Date("2026-11-01"), validUntil: new Date("2026-11-06") });
+    await issueQuotePdf(form({ quoteId: "quote", revision: "1" }));
+    expect(mocks.render).not.toHaveBeenCalled();
+    expect(mocks.tx.quote.update).not.toHaveBeenCalled();
+  });
   it("issues an immutable final PDF without marking sent or creating a customer", async () => {
     mocks.detail.mockResolvedValue(quote("DRAFT"));
     mocks.tx.quote.findFirst.mockResolvedValue(quote("DRAFT"));
@@ -136,6 +156,7 @@ describe("draft editing and immutable issuance", () => {
     expect(mocks.render).not.toHaveBeenCalled();
     expect(mocks.tx.quote.update.mock.calls[0][0].data.status).toBe("SENT");
     expect(mocks.tx.quote.update.mock.calls[0][0].data.issuedPdf).toBeUndefined();
+    expect(mocks.tx.quote.update.mock.calls[0][0].data.validUntil).toBeUndefined();
   });
   it("blocks commercial edits once the final PDF is generated, even before sending", async () => {
     mocks.tx.quote.findFirst.mockResolvedValue({ ...quote("DRAFT"), issuedAt: new Date() });
@@ -147,6 +168,7 @@ describe("draft editing and immutable issuance", () => {
     expect(await saveQuote(editForm())).toBe(2);
     expect(mocks.tx.quoteItem.update).toHaveBeenCalledWith({ where: { id: "item" }, data: expect.objectContaining({ unitPrice: "12.50", quantity: 3, description: "Custom product" }) });
     expect(mocks.tx.quote.update.mock.calls[0][0].data).toMatchObject({ notes: "Public observation", paymentTerms: "50% deposit", revision: { increment: 1 } });
+    expect(mocks.tx.quote.update.mock.calls[0][0].data.validUntil).toBeNull();
   });
   it("blocks editing after send and rejects stale or forged items", async () => {
     await expect(saveQuote(editForm())).rejects.toThrow("ya fue enviada");

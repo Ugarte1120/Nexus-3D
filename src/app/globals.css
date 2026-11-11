@@ -145,6 +145,34 @@ button {
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
+/* Dialogs are bounded by the visible viewport, including the iOS keyboard. */
+.quote-dialog {
+  --dialog-height: 100dvh;
+  --dialog-top: 0px;
+  position: fixed;
+  max-height: min(calc(var(--dialog-height) - 1rem), calc(100dvh - 1rem));
+}
+
+.quote-dialog-layout {
+  display: flex;
+  flex-direction: column;
+  max-height: min(calc(var(--dialog-height) - 1rem), calc(100dvh - 1rem));
+}
+
+@media (max-width: 639px) {
+  .quote-dialog {
+    top: auto;
+    bottom: max(.5rem, calc(100dvh - var(--dialog-height) - var(--dialog-top) + .5rem));
+    margin-block: 0;
+  }
+}
+
+@media (max-width: 1023px) {
+  .quote-save-bar {
+    bottom: var(--quote-save-bottom, calc(5.5rem + env(safe-area-inset-bottom)));
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .quote-confirmation[open] {
     animation: quote-confirmation-enter 180ms ease-out;

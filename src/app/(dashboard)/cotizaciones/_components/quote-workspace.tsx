@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useEffect, useState } from "react";
+import { useActionState, useEffect, useId, useRef, useState } from "react";
 import { Check, Clock3, LockKeyhole, Save } from "lucide-react";
 import { FormField } from "../../_components/form-field";
 import { formatMoney, shortId } from "@/domain/operations/format";
-import { quoteLabels, quoteTotal, type QuoteStatus } from "@/domain/quotes/workflow";
+import { QUOTE_VALIDITY_DAYS, quoteLabels, quoteTotal, type QuoteStatus } from "@/domain/quotes/workflow";
 import { submitQuoteAction, type QuoteFormState } from "../actions";
 import { ActionForm, primaryButton, quoteInput } from "./action-form";
 import { PdfActions } from "./pdf-actions";
@@ -21,9 +21,28 @@ export type QuoteEditorData = {
 };
 
 export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; customers: { id: string; name: string; email: string | null; phone: string | null }[] }) {
+  const [panel, setPanel] = useState("summary");
+  const formId = useId();
+  const acceptanceFormId = useId();
+  const customerHelpId = useId();
+  const [acceptancePending, setAcceptancePending] = useState(false);
+  const saveBar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const viewport = window.visualViewport;
+    const update = () => {
+      const covered = window.innerHeight - (viewport?.height ?? window.innerHeight) - (viewport?.offsetTop ?? 0);
+      if (covered > 120 && window.innerWidth < 1024) saveBar.current?.style.setProperty("--quote-save-bottom", `${covered + 12}px`);
+      else saveBar.current?.style.removeProperty("--quote-save-bottom");
+    };
+    update();
+    viewport?.addEventListener("resize", update);
+    viewport?.addEventListener("scroll", update);
+    return () => { viewport?.removeEventListener("resize", update); viewport?.removeEventListener("scroll", update); };
+  }, []);
   const [values, setValues] = useState(quote);
   const [dirty, setDirty] = useState(false);
   const [notesDirty, setNotesDirty] = useState(false);
+  const [validationError, setValidationError] = useState("");
   const [state, action, pending] = useActionState<QuoteFormState, FormData>(submitQuoteAction, {});
   const editable = quote.status === "DRAFT" && !quote.issued;
   const revision = state.revision ?? values.revision;
@@ -33,73 +52,97 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
 
   useUnsavedChanges(dirty || notesDirty);
 
-  function field(name: "contactName" | "contactEmail" | "contactPhone" | "validUntil" | "notes" | "deliveryTerms" | "paymentTerms") {
-    return { name, value: values[name], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [name]: event.target.value })); setDirty(true); } };
+  function field(name: "contactName" | "contactEmail" | "contactPhone" | "notes" | "deliveryTerms" | "paymentTerms") {
+    return { name, value: values[name], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [name]: event.target.value })); setDirty(true); setValidationError(""); } };
   }
   function changeItem(id: string, key: "description" | "quantity" | "unitPrice", value: string) {
-    setValues(current => ({ ...current, items: current.items.map(item => item.id === id ? { ...item, [key]: key === "quantity" ? Number(value) : value } : item) })); setDirty(true);
+    setValues(current => ({ ...current, items: current.items.map(item => item.id === id ? { ...item, [key]: key === "quantity" ? Number(value) : value } : item) })); setDirty(true); setValidationError("");
   }
-  return <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
-    <div className="min-w-0 space-y-6">
-      <form action={action} className="space-y-6">
+  return <div className="quote-workspace grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-6">
+    <nav aria-label="Secciones de la cotización" className="sticky top-20 z-20 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1 shadow-sm lg:top-2 xl:hidden">
+      {[["summary", "Resumen"], ["products", "Productos"], ["details", "Detalles"]].map(([value, label]) => <button key={value} type="button" aria-pressed={panel === value} aria-controls={`${formId}-${value}`} onClick={() => setPanel(value)} className={`min-h-12 rounded-xl px-2 text-sm font-semibold ${panel === value ? "bg-brand-950 text-white" : "text-muted"}`}>{label}</button>)}
+    </nav>
+    <div className={`min-w-0 space-y-4 xl:col-start-1 xl:row-start-1 xl:space-y-6 ${panel === "summary" ? "max-xl:hidden" : ""}`}>
+      <form id={formId} action={action} className="space-y-4 xl:space-y-6" onInvalidCapture={event => {
+        event.preventDefault();
+        const target = event.target as HTMLElement;
+        // Native validation visits every invalid control; reveal only the first.
+        const first = event.currentTarget.querySelector(":invalid:not(fieldset)");
+        if (first !== target) return;
+        setValidationError((target as HTMLInputElement).validationMessage);
+        const section = target.closest<HTMLElement>("[data-quote-panel]");
+        if (section) setPanel(section.dataset.quotePanel!);
+        const product = target.closest("details");
+        if (product) product.open = true;
+        requestAnimationFrame(() => { target.focus(); target.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); });
+      }}>
         <input type="hidden" name="intent" value="save" /><input type="hidden" name="quoteId" value={quote.id} /><input type="hidden" name="revision" value={revision} />
         {!editable && <p className="flex items-start gap-2 rounded-xl border border-line bg-surface p-4 text-sm text-muted"><LockKeyhole size={18} className="shrink-0" />La propuesta comercial está cerrada para conservar el documento emitido. Puedes seguir agregando notas internas.</p>}
         {stale && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Esta cotización cambió en otra sesión. Recarga el detalle antes de continuar; tus cambios no se han sobrescrito.</p>}
         <fieldset disabled={!editable || pending} className="min-w-0 space-y-6">
-          <section className="surface-card p-5 sm:p-6"><p className="section-kicker">Contacto</p><h3 className="section-title">Datos del cliente</h3>
+          <section id={`${formId}-details`} data-quote-panel="details" className={`surface-card p-4 sm:p-6 ${panel !== "details" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Contacto</p><h3 className="section-title">Datos del cliente</h3>
             <p className="mt-2 text-sm text-muted">{quote.customerId ? `Cliente vinculado: ${quote.customerName}. No se sobrescribirán sus datos.` : "Prospecto: se buscará o creará al cliente cuando acepte esta propuesta."}</p>
-            <div className="mt-5 grid gap-4 sm:grid-cols-2">
+            {!editable ? <dl className="mt-4 grid gap-3 text-sm"><ReadOnly label="Nombre" value={values.contactName} /><ReadOnly label="Correo" value={values.contactEmail} /><ReadOnly label="Teléfono" value={values.contactPhone} /></dl> : <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <FormField label="Nombre" className="sm:col-span-2"><input {...field("contactName")} required maxLength={140} autoComplete="name" className={quoteInput} /></FormField>
               <FormField label="Correo"><input {...field("contactEmail")} type="email" maxLength={200} autoComplete="email" className={quoteInput} /></FormField>
               <FormField label="Teléfono con código de país"><input {...field("contactPhone")} type="tel" maxLength={40} autoComplete="tel" className={quoteInput} /></FormField>
-            </div>
+            </div>}
           </section>
-          <section className="surface-card p-5 sm:p-6"><p className="section-kicker">Propuesta económica</p><h3 className="section-title">Productos cotizados</h3>
-            <div className="mt-5 space-y-5">{values.items.map(item => <article key={item.id} className="rounded-2xl border border-line p-4">
-              <input type="hidden" name="itemId" value={item.id} />
-              <div className="mb-4 flex items-center gap-3">
+          <section id={`${formId}-products`} data-quote-panel="products" className={`surface-card p-4 sm:p-6 ${panel !== "products" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Propuesta económica</p><h3 className="section-title">Productos cotizados</h3>
+            <p className="mt-2 text-sm text-muted">{editable ? "Abre un producto para ajustar su descripción, cantidad y precio." : "Productos y precios del documento emitido."}</p>
+            <div className="mt-4 space-y-3">{values.items.map(item => <details key={item.id} className="rounded-2xl border border-line p-3 sm:p-4">
+              <summary className="flex min-h-14 cursor-pointer items-center gap-3 [&::-webkit-details-marker]:hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {item.imageUrl ? <img src={item.imageUrl} alt={item.description} className="size-20 rounded-xl bg-white object-contain" /> : <div className="grid size-20 shrink-0 place-items-center rounded-xl bg-canvas text-center text-xs text-muted">Sin foto</div>}
-                <p className="min-w-0 break-words font-semibold">{item.description}</p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
+                {item.imageUrl ? <img src={item.imageUrl} alt="" className="size-12 shrink-0 rounded-xl bg-white object-contain" /> : <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-canvas text-center text-xs text-muted">Sin foto</div>}
+                <div className="min-w-0 flex-1"><p className="line-clamp-2 break-words text-sm font-semibold">{item.description}</p><p className="mt-1 text-xs text-muted">{item.quantity} × {formatMoney(Number(item.unitPrice), quote.currency)}</p></div>
+                <span className="max-w-[45%] break-words text-right text-sm font-bold">{formatMoney(quoteTotal([item]), quote.currency)} <span aria-hidden="true" className="text-muted">⌄</span></span>
+              </summary>
+              <input type="hidden" name="itemId" value={item.id} />
+              {editable ? <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <FormField label="Descripción para el cliente" className="sm:col-span-2"><textarea name={`description-${item.id}`} value={item.description} onChange={e => changeItem(item.id, "description", e.target.value)} required maxLength={240} rows={2} className={quoteInput} /></FormField>
                 <FormField label="Cantidad"><input name={`quantity-${item.id}`} type="number" inputMode="numeric" min="1" max="1000000" step="1" required value={item.quantity || ""} onChange={e => changeItem(item.id, "quantity", e.target.value)} className={quoteInput} /></FormField>
                 <FormField label={`Precio unitario (${quote.currency})`}><input name={`price-${item.id}`} type="number" inputMode="decimal" min="0.01" step="0.01" max="9999999999.99" required value={item.unitPrice} onChange={e => changeItem(item.id, "unitPrice", e.target.value)} className={quoteInput} /></FormField>
-              </div><p className="mt-4 text-right font-bold">Importe: {formatMoney(quoteTotal([item]), quote.currency)}</p>
-            </article>)}</div>
+              </div> : <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{item.description}</p>}
+            </details>)}</div>
           </section>
-          <section className="surface-card p-5 sm:p-6"><p className="section-kicker">Información del PDF</p><h3 className="section-title">Condiciones y observaciones</h3><div className="mt-5 grid gap-4">
-            <FormField label="Válida hasta (opcional)"><input {...field("validUntil")} type="date" className={quoteInput} /></FormField>
+          <section data-quote-panel="details" className={`surface-card p-4 sm:p-6 ${panel !== "details" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Información del PDF</p><h3 className="section-title">Condiciones y observaciones</h3>{!editable ? <dl className="mt-4 grid gap-4 text-sm"><ReadOnly label="Válida hasta" value={quote.validUntil} /><ReadOnly label="Entrega" value={values.deliveryTerms} /><ReadOnly label="Pago" value={values.paymentTerms} /><ReadOnly label="Observaciones para el cliente" value={values.notes} /></dl> : <div className="mt-5 grid gap-4">
+            <p className="rounded-xl border border-line bg-canvas p-3 text-sm leading-6 text-muted">Vigencia de {QUOTE_VALIDITY_DAYS} días a partir de la emisión del PDF definitivo. La fecha de vencimiento se asigna automáticamente al generarlo.</p>
             <FormField label="Tiempo estimado de entrega"><textarea {...field("deliveryTerms")} maxLength={2000} rows={2} placeholder="Ej. 5 días hábiles a partir del anticipo" className={quoteInput} /></FormField>
             <FormField label="Condiciones de pago"><textarea {...field("paymentTerms")} maxLength={2000} rows={2} placeholder="Ej. anticipo y pago restante contra entrega" className={quoteInput} /></FormField>
             <FormField label="Observaciones visibles para el cliente"><textarea {...field("notes")} maxLength={3000} rows={4} placeholder="Acabado, personalización, alcance y aclaraciones de la propuesta" className={quoteInput} /></FormField>
-          </div></section>
+          </div>}</section>
         </fieldset>
-        {editable && <div className="sticky bottom-20 z-10 rounded-2xl border border-line bg-surface p-4 shadow-lg md:bottom-4"><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted">{dirty ? "Cambios sin guardar" : "Propuesta guardada"}</p><button type="submit" disabled={pending || !dirty || stale} className={primaryButton}><Save size={17} className="mr-2" />{pending ? "Guardando…" : "Guardar propuesta"}</button></div></div>}
-        <SaveFeedback state={state} onSuccess={() => setDirty(false)} />
       </form>
-      <InternalNotes quote={quote} disabled={dirty} onDirtyChange={setNotesDirty} />
+      <div className={panel !== "details" ? "max-xl:hidden" : ""}><InternalNotes quote={quote} disabled={dirty} onDirtyChange={setNotesDirty} /></div>
     </div>
-    <aside className="space-y-5 xl:sticky xl:top-6">
-      <section className="overflow-hidden rounded-2xl border border-line bg-surface"><div className="bg-brand-950 p-6 text-white"><p className="text-xs font-semibold uppercase tracking-widest text-white/70">Resumen de la propuesta</p><p className="mt-3 text-3xl font-bold">{formatMoney(total, quote.currency)}</p><p className="mt-2 text-sm text-white/70">{values.items.reduce((s, item) => s + item.quantity, 0)} unidades · {quote.currency}</p></div>
+    <aside id={`${formId}-summary`} className={`space-y-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-start-1 ${panel !== "summary" ? "max-xl:hidden" : ""}`}>
+      <section className="overflow-hidden rounded-2xl border border-line bg-surface"><div className="bg-brand-950 p-5 text-white sm:p-6"><p className="text-xs font-semibold uppercase tracking-widest text-white/70">Resumen de la propuesta</p><p className="mt-3 break-words text-xl font-semibold">{values.contactName}</p><p className="mt-2 text-3xl font-bold">{formatMoney(total, quote.currency)}</p><p className="mt-2 text-sm text-white/70">{values.items.reduce((s, item) => s + item.quantity, 0)} unidades · {quote.currency}</p></div>
         <div className="space-y-5 p-5"><p className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={17} />{quote.status === "DRAFT" && quote.issued ? "PDF listo · pendiente de envío" : quoteLabels[quote.status]}</p>
-          <PdfActions quoteId={quote.id} disabled={dirty || pending || stale} issued={quote.issued} />
+          <button type="button" onClick={() => setPanel("products")} className="min-h-12 w-full rounded-xl border border-line px-3 text-sm font-semibold xl:hidden">{editable ? "Editar" : "Ver"} {values.items.length} {values.items.length === 1 ? "producto" : "productos"} →</button>
           {quote.issued && <WhatsAppActions quoteId={quote.id} phone={quote.contactPhone} disabled={dirty || pending || stale} closed={quote.status === "REJECTED" || quote.status === "EXPIRED"} />}
           {quote.status === "DRAFT" && (!quote.issued ? <ActionForm intent="issue" values={{ quoteId: quote.id, revision: String(quote.revision) }} label="Generar PDF definitivo" disabled={dirty || pending || stale} confirmationSummary={confirmationSummary} confirm="Revisa la propuesta antes de generar el documento que compartirás con el cliente." /> : <ActionForm intent="status" values={{ quoteId: quote.id, status: "SENT", revision: String(quote.revision) }} label="Marcar como enviada" disabled={dirty || pending} confirmationSummary={confirmationSummary} confirm="¿Confirmas que ya compartiste el PDF definitivo con el cliente?" />)}
           {quote.status === "SENT" && <div className="space-y-4">
-            <ActionForm intent="status" values={{ quoteId: quote.id, status: "ACCEPTED", revision: String(quote.revision) }} label="El cliente aceptó" confirmationSummary={confirmationSummary} confirm="Continúa solo si el cliente ya confirmó que acepta los productos, precios y condiciones de esta cotización.">
-              {!quote.customerId && <FormField label="Vinculación del cliente"><select name="customerId" defaultValue="" className={quoteInput}><option value="">Detectar automáticamente</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.email || customer.phone}</option>)}</select><span className="mt-2 block text-xs font-normal text-muted">Elige uno solo si necesitas resolver una coincidencia ambigua.</span></FormField>}
-            </ActionForm>
-            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1"><ActionForm intent="status" values={{ quoteId: quote.id, status: "REJECTED" }} label="Rechazada" confirm="¿Confirmas que el cliente rechazó la propuesta?" secondary /><ActionForm intent="status" values={{ quoteId: quote.id, status: "EXPIRED" }} label="Marcar vencida" confirm="¿Quieres cerrar esta propuesta como vencida?" secondary /></div>
+            <ActionForm formId={acceptanceFormId} intent="status" values={{ quoteId: quote.id, status: "ACCEPTED", revision: String(quote.revision) }} label="Aceptada por cliente" confirmationSummary={confirmationSummary} onPendingChange={setAcceptancePending} confirm="Continúa solo si el cliente ya confirmó que acepta los productos, precios y condiciones de esta cotización." />
+            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1"><ActionForm intent="status" values={{ quoteId: quote.id, status: "REJECTED" }} label="Rechazada" confirm="¿Confirmas que el cliente rechazó la propuesta?" secondary tone="danger" /><ActionForm intent="status" values={{ quoteId: quote.id, status: "EXPIRED" }} label="Marcar vencida" confirm="¿Quieres cerrar esta propuesta como vencida?" secondary tone="blue" /></div>
           </div>}
           {quote.status === "ACCEPTED" && (quote.orderId ? <Link href="/pedidos" className={`${primaryButton} w-full`}>Ver pedidos</Link> : <ActionForm intent="order" values={{ quoteId: quote.id }} label="Crear pedido" confirm="¿Crear el pedido con los productos y precios aceptados?" />)}
           {quote.status === "ACCEPTED" && <p className="flex items-start gap-2 text-xs leading-5 text-muted"><Check size={16} className="shrink-0" />Aceptada por el cliente. No es una aprobación interna.</p>}
+          <PdfActions quoteId={quote.id} disabled={dirty || pending || stale} issued={quote.issued} />
           {!quote.issued && quote.status !== "DRAFT" && <p className="text-xs leading-5 text-muted">Cotización anterior a este flujo: no hay PDF original archivado. La vista previa se reconstruye como borrador con los datos disponibles.</p>}
+          {quote.status === "SENT" && !quote.customerId && <div className="space-y-2 border-t border-line pt-4">
+            <FormField label="Cliente asociado"><select name="customerId" form={acceptanceFormId} defaultValue="" disabled={acceptancePending} aria-describedby={customerHelpId} className={quoteInput}><option value="">Detectar automáticamente</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.email || customer.phone}</option>)}</select></FormField>
+            <p id={customerHelpId} className="text-xs leading-5 text-muted">Se detectará automáticamente al aceptar. Selecciona uno solo si necesitas vincularlo manualmente.</p>
+          </div>}
         </div>
       </section>
     </aside>
+    <div className="xl:col-span-2"><SaveFeedback state={state} onSuccess={() => setDirty(false)} />{validationError && <p role="alert" className="text-sm text-red-600">{validationError}</p>}</div>
+    {editable && <><div aria-hidden="true" className="h-20 lg:hidden" /><div ref={saveBar} className="quote-save-bar fixed inset-x-4 z-30 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3 shadow-lg lg:sticky lg:inset-x-auto lg:bottom-4 xl:col-span-2"><div className="min-w-0"><p className="text-xs text-muted" role="status">{dirty ? "Cambios sin guardar" : "Propuesta guardada"}</p><p className="truncate text-lg font-bold">{formatMoney(total, quote.currency)}</p></div><button form={formId} type="submit" disabled={pending || !dirty || stale} className={primaryButton}><Save size={17} className="mr-2" />{pending ? "Guardando…" : "Guardar"}</button></div></>}
   </div>;
+}
+
+function ReadOnly({ label, value }: { label: string; value: string }) {
+  return <div><dt className="text-xs text-muted">{label}</dt><dd className="mt-1 whitespace-pre-wrap break-words leading-6">{value || "Sin especificar"}</dd></div>;
 }
 
 function SaveFeedback({ state, onSuccess }: { state: QuoteFormState; onSuccess: () => void }) {

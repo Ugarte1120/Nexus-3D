@@ -1,15 +1,15 @@
 "use client";
 
-import { useActionState, useRef, useState, type ReactNode } from "react";
+import { useActionState, useEffect, useRef, useState, type ReactNode } from "react";
 import { submitQuoteAction, type QuoteFormState } from "../actions";
 import { QuoteConfirmation, type QuoteConfirmationKind, type QuoteConfirmationSummary } from "./quote-confirmation";
 
 export const quoteInput = "min-h-12 w-full rounded-xl border border-line bg-surface px-3 py-2 text-base font-normal text-ink disabled:opacity-60";
 export const primaryButton = "inline-flex min-h-12 items-center justify-center rounded-xl bg-brand-950 px-5 py-3 text-sm font-bold text-white disabled:cursor-not-allowed disabled:opacity-50";
 
-export function ActionForm({ children, label, intent, values, confirm, confirmationSummary, disabled = false, secondary = false }: {
-  children?: ReactNode; label: string; intent: string; values: Record<string, string>;
-  confirm?: string; confirmationSummary?: QuoteConfirmationSummary; disabled?: boolean; secondary?: boolean;
+export function ActionForm({ children, label, intent, values, confirm, confirmationSummary, disabled = false, secondary = false, tone = "neutral", formId, onPendingChange }: {
+  children?: ReactNode; label: string; intent: string; values: Record<string, string>; formId?: string;
+  confirm?: string; confirmationSummary?: QuoteConfirmationSummary; disabled?: boolean; secondary?: boolean; tone?: "neutral" | "danger" | "blue"; onPendingChange?: (pending: boolean) => void;
 }) {
   const form = useRef<HTMLFormElement>(null);
   const approved = useRef(false);
@@ -25,9 +25,15 @@ export function ActionForm({ children, label, intent, values, confirm, confirmat
       submitting.current = false;
     }
   }, {});
+  useEffect(() => { onPendingChange?.(pending); }, [pending, onPendingChange]);
   const kinds: Record<string, QuoteConfirmationKind> = { ACCEPTED: "accept", SENT: "send", REJECTED: "reject", EXPIRED: "expire" };
   const kind = intent === "issue" ? "issue" : intent === "order" ? "order" : kinds[values.status] ?? "default";
-  return <><form ref={form} action={action} onSubmit={event => {
+  const secondaryTone = {
+    neutral: "border-line",
+    danger: "border-red-200 bg-red-50 text-red-700 hover:bg-red-100",
+    blue: "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100",
+  }[tone];
+  return <><form id={formId} ref={form} action={action} onSubmit={event => {
     if (pending || disabled || submitting.current) { event.preventDefault(); return; }
     if (confirm && !approved.current) {
       event.preventDefault();
@@ -40,7 +46,7 @@ export function ActionForm({ children, label, intent, values, confirm, confirmat
   }} className="space-y-3">
     <input type="hidden" name="intent" value={intent} />
     {Object.entries(values).map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
-    <fieldset disabled={pending || disabled} className="min-w-0 space-y-3">{children}<button type="submit" aria-haspopup={confirm ? "dialog" : undefined} className={`${secondary ? "min-h-12 rounded-xl border border-line px-4 py-3 text-sm font-semibold disabled:opacity-50" : primaryButton} w-full`}>{pending ? "Procesando…" : label}</button></fieldset>
+    <fieldset disabled={pending || disabled} className="min-w-0 space-y-3">{children}<button type="submit" aria-haspopup={confirm ? "dialog" : undefined} className={`${secondary ? `min-h-12 rounded-xl border px-4 py-3 text-sm font-semibold disabled:opacity-50 ${secondaryTone}` : primaryButton} w-full`}>{pending ? "Procesando…" : label}</button></fieldset>
     {state.message && <p role={state.status === "error" ? "alert" : "status"} className={`text-sm ${state.status === "error" ? "text-red-600" : "text-emerald-700"}`}>{state.message}</p>}
   </form>{confirm && <QuoteConfirmation open={open} kind={kind} description={confirm} summary={confirmationSummary} pending={pending} error={showResult && !pending && state.status === "error" ? state.message : undefined} onClose={() => { if (!pending && !submitting.current) setOpen(false); }} onConfirm={() => {
     if (pending || disabled || submitting.current) return;

@@ -5,17 +5,22 @@ import sharp from "sharp";
 import { renderToBuffer } from "@react-pdf/renderer";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { PRODUCT_IMAGE_BUCKET, MAX_PRODUCT_IMAGE_BYTES } from "@/domain/catalog/image-upload";
-import { QuoteWorkflowError } from "@/domain/quotes/workflow";
+import { QUOTE_VALIDITY_DAYS, quoteValidUntil, QuoteWorkflowError } from "@/domain/quotes/workflow";
 import type { QuoteDetail } from "./queries";
 import { QuotePdfDocument, type QuotePdfData } from "./pdf-document";
 import { prepareQuoteLogo } from "./brand";
 
 export function quotePdfData(quote: QuoteDetail, issuedAt: Date, draft: boolean): Omit<QuotePdfData, "items"> {
   const date = (value: Date, timeZone = "UTC") => new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone }).format(value);
+  const defaultValidUntil = quoteValidUntil(quote.issuedAt ?? issuedAt, quote.business.timezone);
+  const validUntil = quote.issuedAt ? quote.validUntil : defaultValidUntil;
+  const validityLegend = validUntil
+    ? `${validUntil.getTime() === defaultValidUntil.getTime() ? `Esta cotización tiene una vigencia de ${QUOTE_VALIDITY_DAYS} días a partir de su fecha de emisión. ` : ""}Válida hasta el ${date(validUntil)}.`
+    : null;
   // Explicit allowlist: internal notes and the customer's original request never enter the PDF.
   return {
     id: quote.id, businessName: quote.business.name, currency: quote.business.currencyCode,
-    date: date(issuedAt, quote.business.timezone), validUntil: quote.validUntil ? date(quote.validUntil) : null,
+    date: date(quote.issuedAt ?? issuedAt, quote.business.timezone), validUntil: validUntil ? date(validUntil) : null, validityLegend,
     name: quote.contactName ?? quote.customer?.name ?? "Sin nombre",
     email: quote.contactEmail, phone: quote.contactPhone, notes: quote.notes,
     deliveryTerms: quote.deliveryTerms, paymentTerms: quote.paymentTerms, draft,

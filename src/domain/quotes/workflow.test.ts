@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assertNotExpired, assertSafeQuoteAmounts, assertTransition, matchCustomer, normalizeEmail, normalizePhone, quoteTotal, validateContact } from "./workflow";
+import { assertNotExpired, assertSafeQuoteAmounts, assertTransition, matchCustomer, normalizeEmail, normalizePhone, quoteTotal, quoteValidUntil, validateContact } from "./workflow";
 
 describe("quotation contact matching", () => {
   const customers = [
@@ -37,6 +37,20 @@ describe("quotation contact matching", () => {
 });
 
 describe("quote lifecycle", () => {
+  it.each([
+    ["2026-11-12T02:00:00Z", "America/Mexico_City", "2026-11-16"],
+    ["2026-11-12T07:00:00Z", "America/Mexico_City", "2026-11-17"],
+    ["2026-12-29T18:00:00Z", "America/Mexico_City", "2027-01-03"],
+    ["2028-02-25T18:00:00Z", "America/Mexico_City", "2028-03-01"],
+    ["2026-03-06T18:00:00Z", "America/New_York", "2026-03-11"],
+  ])("assigns five calendar days from %s in %s", (issuedAt, timezone, expected) => {
+    expect(quoteValidUntil(new Date(issuedAt), timezone).toISOString()).toBe(`${expected}T00:00:00.000Z`);
+  });
+  it("keeps the quote valid through its expiry date in the business timezone", () => {
+    const until = quoteValidUntil(new Date("2026-11-11T18:00:00Z"));
+    expect(() => assertNotExpired(until, new Date("2026-11-17T05:59:59Z"))).not.toThrow();
+    expect(() => assertNotExpired(until, new Date("2026-11-17T06:00:00Z"))).toThrow("vigencia");
+  });
   it("requires sending before customer acceptance and locks terminal states", () => {
     expect(() => assertTransition("DRAFT", "ACCEPTED")).toThrow("no está permitido");
     expect(() => assertTransition("DRAFT", "SENT")).not.toThrow();

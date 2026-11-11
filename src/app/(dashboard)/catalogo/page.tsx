@@ -32,15 +32,15 @@ export default async function CatalogPage() {
           <p className="mt-2 max-w-2xl text-sm text-muted">Administra la información comercial, los planos de fabricación y el precio público de cada producto.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/productos" target="_blank" className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-brand-800">Ver catálogo público ↗</Link>
+          <Link href="/productos" target="_blank" className="rounded-xl border border-line bg-surface px-4 py-2.5 text-sm font-semibold text-brand-800">Ver catálogo público</Link>
           <Link href="/catalogo/nuevo" className="rounded-xl bg-brand-950 px-4 py-2.5 text-sm font-bold text-white">Nuevo producto</Link>
         </div>
       </header>
 
       {products.length ? (
         <RecordBrowser cards statuses={{ published: "Publicados", draft: "Borradores" }} searchPlaceholder="Buscar producto o categoría…" emptyMessage="No hay productos." records={products.map((product) => ({ id: product.id, status: product.isPublished ? "published" : "draft", search: `${product.name} ${product.category}`, content: (
-            <article key={product.id} className="surface-card overflow-hidden">
-              <div className="relative aspect-[4/3] bg-brand-50">
+            <article key={product.id} className="surface-card flex h-full min-w-0 flex-col overflow-hidden">
+              <div className="relative aspect-video shrink-0 bg-brand-50">
                 {product.images[0] ? (
                   <Image src={product.images[0].publicUrl} alt={product.images[0].altText ?? product.name} fill sizes="(max-width: 768px) 100vw, 33vw" className="object-cover" />
                 ) : (
@@ -51,16 +51,18 @@ export default async function CatalogPage() {
                   <DeleteProductButton productId={product.id} productName={product.name} />
                 </div>
               </div>
-              <div className="p-5">
-                <p className="section-kicker">{product.category}</p>
-                <h3 className="mt-2 text-lg font-semibold">{product.name}</h3>
-                <p className="mt-2 line-clamp-2 text-sm leading-6 text-muted">{product.publicDescription || "Agrega una descripción pública para poder publicarlo."}</p>
-                <p className="mt-4 text-xl font-bold text-brand-800">Desde {formatMoney(product.suggestedPrice.toString(), business.currencyCode)}</p>
-                <p className="mt-2 text-xs text-muted">{product.materials.length} material(es) · {product.machineMinutes} min de impresión</p>
-                <div className="mt-5 flex flex-wrap items-center gap-2">
-                  <Link href={`/catalogo/${product.id}/editar`} className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-brand-800">Editar</Link>
-                  {product.isPublished ? <Link href={`/productos/${product.slug}`} target="_blank" className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-brand-800">Ver publicación</Link> : null}
-                  <form action={toggleProductPublication}><input type="hidden" name="productId" value={product.id} /><button className="rounded-lg border border-line px-3 py-2 text-xs font-semibold text-muted">{product.isPublished ? "Bajar publicación" : "Publicar"}</button></form>
+              <div className="flex flex-1 flex-col p-4">
+                <p title={product.category} className="section-kicker min-h-4 truncate">{product.category}</p>
+                <h3 title={product.name} className="mt-1 line-clamp-2 h-10 break-words text-base font-semibold leading-5">{product.name}</h3>
+                <p className="mt-1 line-clamp-2 h-10 break-words text-sm leading-5 text-muted">{product.publicDescription || "Agrega una descripción pública para poder publicarlo."}</p>
+                <div className="mt-auto pt-3">
+                  <p className="break-words text-lg font-bold text-brand-800">Desde {formatMoney(product.suggestedPrice.toString(), business.currencyCode)}</p>
+                  <p className="mt-1 text-xs leading-5 text-muted">{product.materials.length} material(es) · {product.machineMinutes} min de impresión</p>
+                  <div className="mt-3 grid grid-cols-3 gap-2">
+                    <Link href={`/catalogo/${product.id}/editar`} className="flex min-h-10 items-center justify-center rounded-lg border border-line px-2 py-2 text-center text-xs font-semibold text-brand-800">Editar</Link>
+                    {product.isPublished ? <Link href={`/productos/${product.slug}`} target="_blank" aria-label={`Ver publicación de ${product.name}`} className="flex min-h-10 items-center justify-center rounded-lg border border-line px-2 py-2 text-center text-xs font-semibold text-brand-800">Ver</Link> : null}
+                    <form action={toggleProductPublication} className={`flex ${product.isPublished ? "" : "col-span-2"}`}><input type="hidden" name="productId" value={product.id} /><button aria-label={`${product.isPublished ? "Bajar publicación de" : "Publicar"} ${product.name}`} className="min-h-10 w-full rounded-lg border border-line px-2 py-2 text-xs font-semibold text-muted">{product.isPublished ? "Ocultar" : "Publicar"}</button></form>
+                  </div>
                 </div>
               </div>
             </article>

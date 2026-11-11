@@ -62,6 +62,19 @@ describe("quotation confirmation design and semantics", () => {
     expect(html).toContain("Revisa la coincidencia del cliente.");
     expect(html).toContain("Confirmar aceptación");
   });
+  it("bounds dialog content independently from the persistent header and footer", () => {
+    const html = render();
+    expect(html).toContain("quote-dialog-layout");
+    expect(html).toContain("min-h-0 space-y-4 overflow-y-auto");
+    expect(html).toContain("shrink-0 border-t");
+    expect(html).toContain("safe-area-inset-bottom");
+  });
+  it("explains revocation without implying already downloaded files are removed", () => {
+    const html = render({ kind: "revoke" });
+    expect(html).toContain("Revocar ligas");
+    expect(html).toContain("Los archivos ya descargados no se eliminan");
+    expect(html).toContain("bg-danger-solid");
+  });
   it("supports generic confirmations without requiring a quotation summary", () => {
     const html = render({ kind: "default", summary: undefined });
     expect(html).toContain("Confirma el");

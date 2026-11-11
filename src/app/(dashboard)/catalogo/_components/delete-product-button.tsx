@@ -90,7 +90,7 @@ export function DeleteProductButton({
         aria-label={`Eliminar ${productName}`}
         title="Eliminar producto"
         onClick={() => setOpen(true)}
-        className="grid size-8 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-600 shadow-sm transition hover:border-red-300 hover:bg-red-100 hover:text-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-100"
+        className="grid size-11 shrink-0 place-items-center rounded-lg border border-red-200 bg-red-50 text-red-600 shadow-sm transition hover:border-red-300 hover:bg-red-100 hover:text-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-100 sm:size-8"
       >
         <Trash2 aria-hidden="true" className="size-4" strokeWidth={2} />
       </button>

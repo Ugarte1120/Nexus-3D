@@ -36,6 +36,20 @@ function streamText(stream: string) {
 }
 
 describe("professional quotation document", () => {
+  it("includes the five-day validity legend and business-calendar expiry in the PDF data", () => {
+    const data = quotePdfData(detail(), new Date("2026-11-12T02:00:00Z"), false);
+    expect(data.date).toBe("11 de noviembre de 2026");
+    expect(data.validUntil).toBe("16 de noviembre de 2026");
+    expect(data.validityLegend).toBe("Esta cotización tiene una vigencia de 5 días a partir de su fecha de emisión. Válida hasta el 16 de noviembre de 2026.");
+    expect(quotePdfData(detail(), new Date("2026-11-12T02:00:00Z"), true).validUntil).toBe(data.validUntil);
+  });
+  it("preserves the date of a previously issued quotation", () => {
+    const issued = { ...detail(), issuedAt: new Date("2026-11-11T18:00:00Z") };
+    const data = quotePdfData(issued, new Date("2026-12-01T18:00:00Z"), false);
+    expect(data.date).toBe("11 de noviembre de 2026");
+    expect(data.validUntil).toBe("30 de noviembre de 2026");
+    expect(data.validityLegend).not.toContain("5 días");
+  });
   it("explicitly excludes internal notes and original client message", () => {
     const data = quotePdfData(detail(), new Date("2026-11-11T00:00:00Z"), false);
     expect(data).toMatchObject({ name: "José Pérez", notes: "Acabado mate y personalización", draft: false, businessName: "Nexus 3D", currency: "MXN" });
@@ -54,6 +68,9 @@ describe("professional quotation document", () => {
     expect(Number(raw.match(/\/Type \/Pages\s+\/Count (\d+)/)?.[1])).toBeGreaterThan(1);
     expect(bytes.length).toBeGreaterThan(10000);
     const pages = pdfPageStreams(bytes);
+    const documentText = pages.map(streamText).join("").replace(/\s+/g, " ");
+    expect(documentText).toContain("Esta cotización tiene una vigencia de 5 días");
+    expect(documentText).toContain("Válida hasta el");
     expect(pages.length).toBeGreaterThan(1);
     for (const [i, page] of pages.entries()) {
       const text = streamText(page);

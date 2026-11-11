@@ -5,33 +5,6 @@ import { getPrimaryBusiness } from "@/db/primary-business";
 import { formatMoney } from "@/domain/operations/format";
 import { requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user";
 
-const setupSteps = [
-  {
-    title: "Configura tu negocio",
-    description: "Define moneda, costos base y preferencias de operación.",
-    action: "Configurar",
-    href: "/configuracion",
-  },
-  {
-    title: "Registra tu primera impresora",
-    description: "Puedes omitir este paso mientras eliges el equipo.",
-    action: "Registrar",
-    href: "/configuracion#impresoras",
-  },
-  {
-    title: "Agrega materiales",
-    description: "Controla filamentos, resinas y otros consumibles.",
-    action: "Ir a inventario",
-    href: "/inventario",
-  },
-  {
-    title: "Crea un producto",
-    description: "Calcula su costo real antes de asignar un precio.",
-    action: "Ir al catálogo",
-    href: "/catalogo",
-  },
-];
-
 export default async function Home() {
   await requireAuthenticatedUser();
   const business = await getPrimaryBusiness();
@@ -112,57 +85,20 @@ export default async function Home() {
         </div>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.35fr_0.65fr]">
-        <details open={!business} className="surface-card self-start overflow-hidden">
-          <summary className="cursor-pointer border-b border-line px-6 py-5">
-            <p className="section-kicker">Primeros pasos</p>
-            <h2 className="section-title">Prepara tu espacio de trabajo</h2>
-          </summary>
-          <div className="divide-y divide-line">
-            {setupSteps.map((step, index) => (
-              <div
-                key={step.title}
-                className="flex flex-col gap-4 px-6 py-5 sm:flex-row sm:items-center"
-              >
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-brand-50 text-sm font-bold text-brand-700">
-                  {index + 1}
-                </span>
-                <div className="min-w-0 flex-1">
-                  <h3 className="text-sm font-semibold text-ink">{step.title}</h3>
-                  <p className="mt-1 text-sm leading-5 text-muted">
-                    {step.description}
-                  </p>
-                </div>
-                {step.href ? (
-                  <Link
-                    href={step.href}
-                    className="self-start rounded-lg border border-line px-3.5 py-2 text-xs font-semibold text-brand-800 transition hover:border-brand-300 hover:bg-brand-50 sm:self-center"
-                  >
-                    {step.action}
-                  </Link>
-                ) : (
-                  <button
-                    type="button"
-                    disabled
-                    className="self-start cursor-not-allowed rounded-lg border border-line bg-canvas px-3.5 py-2 text-xs font-semibold text-muted/70 sm:self-center"
-                  >
-                    {step.action}
-                  </button>
-                )}
-              </div>
-            ))}
+      <aside aria-labelledby="calculator-tip-title" className="dashboard-tip flex flex-col gap-5 rounded-3xl p-5 text-white sm:p-6 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+        <div className="flex min-w-0 items-start gap-4">
+          <span className="grid size-12 shrink-0 place-items-center rounded-2xl border border-white/10 bg-white/10 text-sky-200">
+            <Calculator aria-hidden="true" className="size-6" />
+          </span>
+          <div className="min-w-0">
+            <h2 id="calculator-tip-title" className="text-lg font-semibold tracking-tight sm:text-xl">Cotiza con tus costos reales</h2>
+            <p className="mt-1.5 text-sm leading-6 text-sky-100/80">Incluye materiales, tiempo y margen en cada cálculo.</p>
           </div>
-        </details>
-
-        <aside className="dashboard-tip relative overflow-hidden rounded-3xl p-6 text-white">
-          <Calculator aria-hidden="true" className="relative z-10 size-7 text-sky-200" />
-          <p className="relative z-10 section-kicker mt-6 text-sky-200">Calculadora</p>
-          <h2 className="relative z-10 mt-2 text-xl font-semibold">El precio empieza por el costo real</h2>
-          <p className="relative z-10 mt-3 text-sm leading-6 text-sky-100/75">Incluye material, tiempo de máquina, energía, trabajo, desperdicio y margen antes de cotizar.</p>
-          <Link href="/calculadora" className="relative z-10 mt-6 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-white px-4 py-3 text-sm font-semibold text-brand-900 transition hover:bg-sky-50">Abrir calculadora<ArrowRight aria-hidden="true" className="size-4" /></Link>
-          <span className="dashboard-tip-glow" aria-hidden="true" />
-        </aside>
-      </section>
+        </div>
+        <Link href="/calculadora" className="inline-flex min-h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-white px-5 py-3 text-sm font-semibold text-brand-900 transition hover:bg-sky-50 lg:w-auto">
+          Abrir calculadora<ArrowRight aria-hidden="true" className="size-4" />
+        </Link>
+      </aside>
     </div>
   );
 }

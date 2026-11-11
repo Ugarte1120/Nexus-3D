@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FileText } from "lucide-react";
 import { getPrisma } from "@/db/client";
@@ -21,10 +20,9 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
   if (!quote) notFound();
   const customers = quote.status === "SENT" && !quote.customerId
     ? await getPrisma().customer.findMany({ where: { businessId: business.id }, select: { id: true, name: true, email: true, phone: true }, orderBy: { name: "asc" } }) : [];
-  return <div className="mx-auto max-w-7xl space-y-6 px-5 py-8 md:px-8 lg:px-10">
+  return <div className="mx-auto max-w-7xl space-y-4 px-4 py-5 sm:space-y-6 md:px-8 lg:px-10">
     <BackLink href="/cotizaciones">Volver a cotizaciones</BackLink>
-    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="section-kicker">Propuesta comercial</p><h2 className="mt-2 text-3xl font-semibold">COT-{shortId(quote.id)}</h2><p className="mt-2 text-sm text-muted">Creada el {quote.createdAt.toLocaleDateString("es-MX", { timeZone: "UTC" })} · {quoteLabels[quote.status]}</p></div><FileText className="text-brand-700" size={32} /></header>
-    {(quote.originalMessage || quote.requestId) && <section className="rounded-2xl border border-line bg-surface p-5"><p className="section-kicker">Solicitud original del cliente</p>{quote.originalMessage && <p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{quote.originalMessage}</p>}{quote.requestId && <Link href={`/cotizaciones/solicitudes/${quote.requestId}`} className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-brand-700">Ver solicitud recibida →</Link>}</section>}
+    <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="section-kicker">Propuesta comercial</p><h2 className="mt-1 text-2xl font-semibold sm:text-3xl">COT-{shortId(quote.id)}</h2><p className="mt-1 text-xs text-muted sm:text-sm">{quote.createdAt.toLocaleDateString("es-MX", { timeZone: "UTC" })} · {quote.status === "DRAFT" && quote.issuedAt ? "PDF listo · pendiente de envío" : quoteLabels[quote.status]}</p></div><FileText className="text-brand-700" size={26} /></header>
     <QuoteWorkspace quote={{
       id: quote.id, status: quote.status, revision: quote.revision, updatedAt: quote.updatedAt.toISOString(), currency: quote.business.currencyCode,
       contactName: quote.contactName ?? quote.customer?.name ?? "", contactEmail: quote.contactEmail ?? "", contactPhone: quote.contactPhone ?? "", validUntil: quote.validUntil?.toISOString().slice(0, 10) ?? "",
@@ -32,6 +30,6 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
       customerId: quote.customerId, customerName: quote.customer?.name ?? null, orderId: quote.order?.id ?? null, issued: Boolean(quote.issuedAt),
       items: quote.items.map(item => ({ id: item.id, description: item.description, quantity: item.quantity, unitPrice: item.unitPrice.toString(), imageUrl: item.imageUrl ?? item.product?.images[0]?.publicUrl ?? null })),
     }} customers={customers} />
-    <section className="surface-card p-5 sm:p-6"><p className="section-kicker">Seguimiento</p><h3 className="section-title">Historial de la cotización</h3><ol className="mt-5 space-y-4">{quote.activity.map(event => <li key={event.id} className="border-l-2 border-brand-200 pl-4"><p className="text-sm font-semibold">{event.label}</p><time className="text-xs text-muted" dateTime={event.createdAt.toISOString()}>{event.createdAt.toLocaleString("es-MX", { timeZone: "UTC" })} UTC</time></li>)}{!quote.activity.length && <li className="text-sm text-muted">Cotización anterior al registro de seguimiento.</li>}</ol></section>
+    <details className="surface-card px-4 sm:px-6"><summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">Historial de la cotización · {quote.activity.length}<span aria-hidden="true">⌄</span></summary><ol className="mb-5 mt-3 space-y-4">{quote.activity.map(event => <li key={event.id} className="border-l-2 border-brand-200 pl-4"><p className="text-sm font-semibold">{event.label}</p><time className="text-xs text-muted" dateTime={event.createdAt.toISOString()}>{event.createdAt.toLocaleString("es-MX", { timeZone: "UTC" })} UTC</time></li>)}{!quote.activity.length && <li className="text-sm text-muted">Cotización anterior al registro de seguimiento.</li>}</ol></details>
   </div>;
 }

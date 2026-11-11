@@ -4,7 +4,7 @@ import { quoteTotal } from "@/domain/quotes/workflow";
 import { QUOTE_HEADER_COLOR } from "./brand";
 
 export type QuotePdfData = {
-  id: string; businessName: string; currency: string; date: string; validUntil: string | null;
+  id: string; businessName: string; currency: string; date: string; validUntil: string | null; validityLegend: string | null;
   name: string; email: string | null; phone: string | null; notes: string | null;
   deliveryTerms: string | null; paymentTerms: string | null; draft: boolean;
   items: { id: string; description: string; quantity: number; unitPrice: string; image: Buffer | null }[];
@@ -33,6 +33,7 @@ const styles = StyleSheet.create({
   totalValue: { fontSize: 24, lineHeight: 1.2, fontFamily: "Helvetica-Bold", marginTop: 3 },
   terms: { marginTop: 22, paddingTop: 13, borderTopWidth: 1, borderTopColor: "#e5edf2" },
   paragraph: { lineHeight: 1.5 },
+  validity: { marginTop: 10, fontSize: 9, lineHeight: 1.4, color: "#506578" },
   footer: { position: "absolute", bottom: 0, left: 0, right: 0, height: 72, backgroundColor: "#edf4f8", borderTopWidth: 2, borderTopColor: "#ffae29", color: "#506578" },
   footerBrand: { position: "absolute", top: 12, left: 38, width: 315, height: 17, fontFamily: "Helvetica-Bold", fontSize: 10, maxLines: 1, textOverflow: "ellipsis", color: QUOTE_HEADER_COLOR },
   footerNote: { position: "absolute", top: 32, left: 38, width: 340, height: 13, fontSize: 8 },
@@ -65,6 +66,7 @@ export function QuotePdfDocument({ data, logo }: { data: QuotePdfData; logo: Buf
         <Text style={styles.quantity}>{item.quantity}</Text><Text style={styles.amount}>{money(item.unitPrice)}</Text><Text style={styles.amount}>{money(quoteTotal([item]))}</Text>
       </View>)}
       <View style={styles.total} wrap={false}><Text>TOTAL · {data.currency}</Text><Text style={styles.totalValue}>{money(quoteTotal(data.items))}</Text></View>
+      {data.validityLegend && <Text style={styles.validity} wrap={false}>{data.validityLegend}</Text>}
       {[
         ["OBSERVACIONES", data.notes], ["TIEMPO DE ENTREGA", data.deliveryTerms], ["CONDICIONES DE PAGO", data.paymentTerms],
       ].map(([title, text]) => text ? <View style={styles.terms} key={title}><Text style={styles.kicker} minPresenceAhead={30}>{title}</Text><Text style={styles.paragraph}>{text}</Text></View> : null)}

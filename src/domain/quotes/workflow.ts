@@ -47,10 +47,23 @@ export function assertTransition(from: QuoteStatus, to: QuoteStatus) {
   if (!allowed[from].includes(to)) throw new QuoteWorkflowError("Ese cambio de estado no está permitido. Primero prepara y marca la cotización como enviada.");
 }
 
-export function assertNotExpired(validUntil: Date | null, now = new Date(), timezone = "America/Mexico_City") {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+export const QUOTE_VALIDITY_DAYS = 5;
+
+function businessDate(value: Date, timezone: string) {
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(value);
   const part = (name: string) => parts.find(value => value.type === name)?.value;
-  const today = `${part("year")}-${part("month")}-${part("day")}`;
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+// Date-only values are stored at UTC midnight, but issuance follows the business calendar.
+export function quoteValidUntil(issuedAt: Date, timezone = "America/Mexico_City") {
+  const date = new Date(`${businessDate(issuedAt, timezone)}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + QUOTE_VALIDITY_DAYS);
+  return date;
+}
+
+export function assertNotExpired(validUntil: Date | null, now = new Date(), timezone = "America/Mexico_City") {
+  const today = businessDate(now, timezone);
   if (validUntil && validUntil.toISOString().slice(0, 10) < today) {
     throw new QuoteWorkflowError("La vigencia de la cotización terminó. Prepara una nueva propuesta antes de enviarla o aceptarla.");
   }

@@ -16,6 +16,6 @@ export function RecordBrowser({ records, statuses, emptyMessage, cards = false, 
       <label className="sm:max-w-52"><span className="sr-only">Filtrar por estado</span><select value={status} onChange={event => setStatus(event.target.value)} className="h-12 w-full rounded-xl border border-line bg-surface px-3 text-base"><option value="">Todos los estados</option>{Object.entries(statuses).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
     </div>
     <p role="status" className="text-xs text-muted">{visible.length} de {records.length} registros</p>
-    <div className={`grid gap-4 ${cards ? "md:grid-cols-2 xl:grid-cols-3" : ""}`}>{visible.length ? visible.map(record => <div key={record.id}>{record.content}</div>) : <p className="surface-card col-span-full px-5 py-12 text-center text-sm text-muted">{records.length ? "No hay coincidencias. Prueba otro filtro o búsqueda." : emptyMessage}</p>}</div>
+    <div className={`grid gap-4 ${cards ? "auto-rows-fr md:grid-cols-2 xl:grid-cols-3" : ""}`}>{visible.length ? visible.map(record => <div key={record.id} className={cards ? "min-w-0" : undefined}>{record.content}</div>) : <p className="surface-card col-span-full px-5 py-12 text-center text-sm text-muted">{records.length ? "No hay coincidencias. Prueba otro filtro o búsqueda." : emptyMessage}</p>}</div>
   </section>;
 }

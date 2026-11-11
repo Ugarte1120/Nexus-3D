@@ -7,7 +7,7 @@ import { requirePrimaryBusiness } from "@/db/primary-business";
 import { formId, formNumber, formText, optionalFormText } from "@/domain/operations/form-values";
 import { QuoteRequestStatus, QuoteStatus } from "@/generated/prisma/enums";
 import { requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user";
-import { assertNotExpired, assertSafeQuoteAmounts, assertTransition, normalizeEmail, normalizePhone, QuoteWorkflowError, validateContact } from "@/domain/quotes/workflow";
+import { assertNotExpired, assertSafeQuoteAmounts, assertTransition, normalizeEmail, normalizePhone, quoteValidUntil, QuoteWorkflowError, validateContact } from "@/domain/quotes/workflow";
 import { resolveQuoteCustomer } from "@/lib/quotes/customer";
 import { getQuoteDetail } from "@/lib/quotes/queries";
 import { renderQuotePdf } from "@/lib/quotes/pdf";
@@ -18,16 +18,6 @@ function readContact(formData: FormData) {
   const contact = { name: formText(formData, "contactName", 140), email: optionalFormText(formData, "contactEmail", 200), phone: optionalFormText(formData, "contactPhone", 40) };
   validateContact(contact);
   return { contactName: contact.name, contactEmail: normalizeEmail(contact.email), contactPhone: normalizePhone(contact.phone) };
-}
-
-function readDate(formData: FormData) {
-  const raw = optionalFormText(formData, "validUntil", 10);
-  if (!raw) return null;
-  const date = new Date(`${raw}T00:00:00Z`);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== raw) {
-    throw new QuoteWorkflowError("La fecha de vigencia no es válida.");
-  }
-  return date;
 }
 
 export async function createCustomer(formData: FormData) {
@@ -54,7 +44,7 @@ export async function createQuote(formData: FormData) {
     assertSafeQuoteAmounts([{ quantity, unitPrice: product.suggestedPrice.toString() }]);
     return tx.quote.create({ data: {
       businessId: business.id, customerId: customer?.id, ...contact,
-      validUntil: readDate(formData), notes: optionalFormText(formData, "notes", 3000),
+      validUntil: null, notes: optionalFormText(formData, "notes", 3000),
       items: { create: { productId: product.id, description: product.name, quantity, unitPrice: product.suggestedPrice, imagePath: product.images[0]?.storagePath, imageUrl: product.images[0]?.publicUrl } },
       activity: { create: { label: "Cotización creada como borrador" } },
     } });
@@ -73,16 +63,17 @@ export async function updateQuoteStatus(formData: FormData) {
   // then verify the revision under that lock before committing the exact PDF.
   let issuedPdf: Buffer | undefined;
   let renderedRevision: number | undefined;
+  let renderedValidUntil: Date | undefined;
   const issuedAt = new Date();
   if (status === "SENT") {
     const detail = await getQuoteDetail(quoteId, business.id);
     if (!detail) throw new QuoteWorkflowError("Cotización no encontrada.");
     if (detail.status === "DRAFT" && !detail.issuedAt) {
       validateContact({ name: detail.contactName ?? "", email: detail.contactEmail, phone: detail.contactPhone });
-      assertNotExpired(detail.validUntil, issuedAt, detail.business.timezone);
+      renderedValidUntil = quoteValidUntil(issuedAt, detail.business.timezone);
       if (!detail.items.length || detail.items.some(item => item.unitPrice.lte(0))) throw new QuoteWorkflowError("Agrega productos con un precio mayor a cero antes de enviar.");
       assertSafeQuoteAmounts(detail.items.map(item => ({ quantity: item.quantity, unitPrice: item.unitPrice.toString() })));
-      issuedPdf = await renderQuotePdf(detail, issuedAt, false);
+      issuedPdf = await renderQuotePdf({ ...detail, validUntil: renderedValidUntil }, issuedAt, false);
       renderedRevision = detail.revision;
     }
   }
@@ -97,7 +88,7 @@ export async function updateQuoteStatus(formData: FormData) {
     let customerId = quote.customerId;
     if (status === "SENT") {
       if (!quote.issuedAt && (!issuedPdf || renderedRevision !== quote.revision)) throw new QuoteWorkflowError("La cotización cambió mientras se generaba el PDF. Revisa y vuelve a enviarla.");
-      assertNotExpired(quote.validUntil, new Date(), quote.business.timezone);
+      assertNotExpired(quote.issuedAt ? quote.validUntil : renderedValidUntil ?? null, new Date(), quote.business.timezone);
     }
     if (status === "ACCEPTED") {
       assertNotExpired(quote.validUntil, new Date(), quote.business.timezone);
@@ -107,7 +98,7 @@ export async function updateQuoteStatus(formData: FormData) {
     const labels = { SENT: "Cotización marcada como enviada · PDF original conservado", ACCEPTED: "Aceptada por el cliente · cliente vinculado", REJECTED: "Propuesta rechazada por el cliente", EXPIRED: "Cotización marcada como vencida", DRAFT: "Borrador" };
     await tx.quote.update({ where: { id: quote.id }, data: {
       status: status as QuoteStatus, customerId, revision: { increment: 1 },
-      ...(status === "SENT" && !quote.issuedAt ? { issuedPdf: new Uint8Array(issuedPdf!), issuedAt } : {}),
+      ...(status === "SENT" && !quote.issuedAt ? { issuedPdf: new Uint8Array(issuedPdf!), issuedAt, validUntil: renderedValidUntil } : {}),
       activity: { create: { label: labels[status as QuoteStatus] } },
     } });
   });
@@ -126,17 +117,17 @@ export async function issueQuotePdf(formData: FormData) {
   if (detail.revision !== revision) throw new QuoteWorkflowError("La cotización cambió. Recarga antes de generar el PDF definitivo.");
   validateContact({ name: detail.contactName ?? "", email: detail.contactEmail, phone: detail.contactPhone });
   const issuedAt = new Date();
-  assertNotExpired(detail.validUntil, issuedAt, detail.business.timezone);
+  const validUntil = quoteValidUntil(issuedAt, detail.business.timezone);
   if (!detail.items.length || detail.items.some(item => item.unitPrice.lte(0))) throw new QuoteWorkflowError("Agrega productos con un precio mayor a cero antes de generar el PDF definitivo.");
   assertSafeQuoteAmounts(detail.items.map(item => ({ quantity: item.quantity, unitPrice: item.unitPrice.toString() })));
-  const pdf = await renderQuotePdf(detail, issuedAt, false);
+  const pdf = await renderQuotePdf({ ...detail, validUntil }, issuedAt, false);
   await withBusinessTransaction(business.id, async tx => {
     const current = await tx.quote.findFirst({ where: { id: quoteId, businessId: business.id } });
     if (!current) throw new QuoteWorkflowError("Cotización no encontrada.");
     if (current.issuedAt) return;
     if (current.status !== "DRAFT" || current.revision !== revision) throw new QuoteWorkflowError("La cotización cambió mientras se generaba el PDF. Revisa y vuelve a intentarlo.");
     await tx.quote.update({ where: { id: current.id }, data: {
-      issuedPdf: new Uint8Array(pdf), issuedAt, revision: { increment: 1 },
+      issuedPdf: new Uint8Array(pdf), issuedAt, validUntil, revision: { increment: 1 },
       activity: { create: { label: "PDF definitivo generado y conservado · pendiente de envío" } },
     } });
   });
@@ -256,7 +247,7 @@ export async function saveQuote(formData: FormData) {
     }
     assertSafeQuoteAmounts(amounts);
     await tx.quote.update({ where: { id: quote.id }, data: {
-      ...readContact(formData), validUntil: readDate(formData), notes: optionalFormText(formData, "notes", 3000),
+      ...readContact(formData), validUntil: null, notes: optionalFormText(formData, "notes", 3000),
       deliveryTerms: optionalFormText(formData, "deliveryTerms", 2000), paymentTerms: optionalFormText(formData, "paymentTerms", 2000),
       revision: { increment: 1 }, activity: { create: { label: "Propuesta y condiciones actualizadas" } },
     } });
