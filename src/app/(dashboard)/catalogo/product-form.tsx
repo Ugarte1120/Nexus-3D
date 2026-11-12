@@ -1,7 +1,8 @@
 "use client";
 
-import { ImagePlus } from "lucide-react";
+import { Plus, X } from "lucide-react";
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import {
   toDisplayedMaterialQuantity,
@@ -13,7 +14,8 @@ import { formatMoney } from "@/domain/operations/format";
 import { saveProduct, type ProductFormState } from "./actions";
 import { prepareProductImageUploads, finalizeProductImageUpload } from "./image-actions";
 import { createClient } from "@/lib/supabase/client";
-import { MAX_PRODUCT_IMAGES, MAX_PRODUCT_IMAGE_BYTES, PRODUCT_IMAGE_STAGING_BUCKET } from "@/domain/catalog/image-upload";
+import { MAX_PRODUCT_IMAGES, PRODUCT_IMAGE_STAGING_BUCKET } from "@/domain/catalog/image-upload";
+import { appendProductImages } from "@/domain/catalog/image-selection";
 import { submitProductWithImages, type ProductImageBatch } from "@/lib/catalog/product-submission";
 
 type MaterialOption = {
@@ -89,6 +91,7 @@ function FieldLabel({
 }
 
 export function ProductForm({ business, initialValues, materials, printers, existingImageCount = 0 }: ProductFormProps) {
+  const router = useRouter();
   const hasProductionInputs = materials.length > 0 && printers.length > 0;
   const defaults = initialValues ?? {
     id: undefined,
@@ -117,6 +120,7 @@ export function ProductForm({ business, initialValues, materials, printers, exis
         .uploadToSignedUrl(ticket.path, ticket.token, file, { contentType: file.type }),
       finalize: finalizeProductImageUpload,
       save: saveProduct,
+      onPublished: () => router.replace("/catalogo"),
     }, setUploadProgress);
     if (result.status === "success") {
       batch.current = { files: [] };
@@ -208,7 +212,7 @@ export function ProductForm({ business, initialValues, materials, printers, exis
           <label><FieldLabel help="Ayuda a los clientes a filtrar productos similares.">Categoría</FieldLabel><input name="category" required maxLength={80} value={information.category} onChange={event => setInformation(current => ({ ...current, category: event.target.value }))} placeholder="Ej. Decoración, refacciones, figuras" className={fieldClass} /></label>
           <label className="md:col-span-2"><FieldLabel help="Texto comercial visible en la ficha pública. Explica tamaño, uso, acabado y opciones de personalización.">Descripción pública</FieldLabel><textarea name="publicDescription" maxLength={3000} value={information.publicDescription} onChange={event => setInformation(current => ({ ...current, publicDescription: event.target.value }))} className={textAreaClass} /></label>
           <details className="rounded-xl border border-line p-4 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-brand-800">Notas internas (opcional)</summary><label className="mt-3 block"><FieldLabel help="Los clientes no verán este contenido.">Indicaciones de fabricación</FieldLabel><textarea name="description" maxLength={1000} value={information.description} onChange={event => setInformation(current => ({ ...current, description: event.target.value }))} className={textAreaClass} /></label></details>
-          <label className="md:col-span-2">
+          <div className="md:col-span-2">
             <FieldLabel help="Puedes subir hasta cinco archivos JPG, PNG o WebP de máximo 5 MB cada uno.">
               Fotografías del producto
             </FieldLabel>
@@ -217,69 +221,45 @@ export function ProductForm({ business, initialValues, materials, printers, exis
               type="file"
               accept="image/jpeg,image/png,image/webp"
               multiple
-              disabled={pending}
+              aria-label="Agregar fotografías del producto"
+              disabled={pending || currentImageCount + imageFiles.length >= MAX_PRODUCT_IMAGES}
               onChange={(event) => {
                 const selectedFiles = Array.from(event.currentTarget.files ?? []);
-                const availableSlots = Math.max(0, MAX_PRODUCT_IMAGES - currentImageCount);
-                if (selectedFiles.length > availableSlots) {
-                  event.currentTarget.value = "";
-                  setImageFiles([]);
-                  batch.current = { files: [] };
-                  setImageError(`Puedes seleccionar hasta ${availableSlots} ${availableSlots === 1 ? "imagen adicional" : "imágenes adicionales"}.`);
-                  return;
+                event.currentTarget.value = "";
+                if (!selectedFiles.length) return;
+                const selection = appendProductImages(batch.current.files, selectedFiles, currentImageCount);
+                setImageError(selection.error);
+                if (selection.files !== batch.current.files) {
+                  setImageFiles(selection.files);
+                  batch.current = { files: selection.files };
                 }
-                const hasInvalidFile = selectedFiles.some(
-                  (file) =>
-                    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-                    file.size <= 0 || file.size > MAX_PRODUCT_IMAGE_BYTES,
-                );
-                if (hasInvalidFile) {
-                  event.currentTarget.value = "";
-                  setImageFiles([]);
-                  batch.current = { files: [] };
-                  setImageError("Las imágenes deben ser JPG, PNG o WebP y pesar máximo 5 MB.");
-                  return;
-                }
-                setImageError("");
-                setImageFiles(selectedFiles);
-                batch.current = { files: selectedFiles };
               }}
-              className="peer sr-only"
+              className="sr-only"
             />
-            <span className="group mt-2 flex min-h-24 cursor-pointer items-center gap-4 rounded-xl border border-dashed border-brand-300 bg-brand-50/60 px-4 py-4 transition hover:border-brand-500 hover:bg-brand-50 peer-focus-visible:border-brand-500 peer-focus-visible:ring-4 peer-focus-visible:ring-brand-100">
-              <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-surface text-brand-700 shadow-sm ring-1 ring-brand-100">
-                <ImagePlus aria-hidden="true" className="size-5" strokeWidth={2} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-semibold text-ink">
-                  {imageFiles.length
-                    ? `${imageFiles.length} ${imageFiles.length === 1 ? "archivo seleccionado" : "archivos seleccionados"}`
-                    : "Selecciona las imágenes del producto"}
-                </span>
-                <span aria-live="polite" className="mt-1 block truncate text-xs text-muted">
-                  {imageFiles.length
-                    ? imageFiles.map((file) => file.name).join(", ")
-                    : "Se conservará la calidad original de cada archivo."}
-                </span>
-              </span>
-              <span className="hidden shrink-0 rounded-lg bg-brand-950 px-4 py-2.5 text-xs font-bold text-white shadow-sm transition group-hover:bg-brand-900 sm:inline-flex">
-                Examinar
-              </span>
-            </span>
+            <button type="button" onClick={() => fileInput.current?.click()} disabled={pending || currentImageCount + imageFiles.length >= MAX_PRODUCT_IMAGES} className="mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-dashed border-brand-300 bg-brand-50/60 px-4 py-3 text-sm font-semibold text-brand-800 transition hover:border-brand-500 hover:bg-brand-50 disabled:cursor-not-allowed disabled:opacity-50">
+              <Plus aria-hidden="true" className="size-5 shrink-0" />Agregar foto
+            </button>
+            <p aria-live="polite" className="mt-2 text-xs leading-5 text-muted">{currentImageCount + imageFiles.length} de {MAX_PRODUCT_IMAGES} fotos · Puedes tomar otra foto o elegir de tu galería sin reemplazar las anteriores.</p>
             {imageError ? <span role="alert" className="mt-2 block text-xs font-medium text-red-600">{imageError}</span> : null}
             {imagePreviews.length ? (
-              <span className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-                {imagePreviews.map(({ file, url }) => (
-                  <span key={`${file.name}-${file.lastModified}`} className="min-w-0">
-                    <span className="relative block aspect-square overflow-hidden rounded-xl border border-line bg-brand-50">
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+                {imagePreviews.map(({ file, url }, index) => (
+                  <div key={url} className="min-w-0">
+                    <div className="relative aspect-square overflow-hidden rounded-xl border border-line bg-brand-50">
                       <Image src={url} alt={`Vista previa de ${file.name}`} fill unoptimized sizes="160px" className="object-cover" />
-                    </span>
+                      <button type="button" aria-label={`Quitar foto ${index + 1}: ${file.name}`} disabled={pending} onClick={() => {
+                        const files = batch.current.files.filter((_, fileIndex) => fileIndex !== index);
+                        batch.current = { files };
+                        setImageFiles(files);
+                        setImageError("");
+                      }} className="absolute right-1 top-1 grid size-11 shrink-0 place-items-center rounded-lg border border-line bg-surface text-red-700 shadow-sm transition hover:bg-red-50 disabled:opacity-50"><X aria-hidden="true" className="size-4" /></button>
+                    </div>
                     <span className="mt-1.5 block truncate text-xs text-muted">{file.name}</span>
-                  </span>
+                  </div>
                 ))}
-              </span>
+              </div>
             ) : null}
-          </label>
+          </div>
         </div>
       </section>
 

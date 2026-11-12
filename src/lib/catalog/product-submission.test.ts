@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { submitProductWithImages, type ProductImageBatch } from "./product-submission";
 import { MAX_PRODUCT_IMAGE_BYTES } from "@/domain/catalog/image-upload";
+import { appendProductImages } from "@/domain/catalog/image-selection";
 
 const prepare = vi.fn(), upload = vi.fn(), finalize = vi.fn(), save = vi.fn();
 const dependencies = { prepare, upload, finalize, save };
@@ -18,6 +19,47 @@ beforeEach(() => {
 });
 
 describe("integrated direct-upload product submission", () => {
+  it("publishes all accumulated captures before navigating back to the catalog", async () => {
+    const [first, second] = batch(2).files;
+    const selected = appendProductImages(appendProductImages([], [first], 0).files, [second], 0);
+    const onPublished = vi.fn();
+    const form = new FormData(); form.set("intent", "publish");
+    await submitProductWithImages({}, form, { files: selected.files }, { ...dependencies, onPublished });
+    expect(upload.mock.calls.map(call => call[1])).toEqual([first, second]);
+    expect(save.mock.calls[0][1].getAll("imageUploadId")).toHaveLength(2);
+    expect(onPublished).toHaveBeenCalledOnce();
+    expect(onPublished.mock.invocationCallOrder[0]).toBeGreaterThan(save.mock.invocationCallOrder[0]);
+    expect(save.mock.invocationCallOrder[0]).toBeGreaterThan(finalize.mock.invocationCallOrder[1]);
+  });
+
+  it("does not navigate after saving a draft", async () => {
+    const form = new FormData(); form.set("intent", "draft");
+    const onPublished = vi.fn();
+    await submitProductWithImages({}, form, batch(1), { ...dependencies, onPublished });
+    expect(onPublished).not.toHaveBeenCalled();
+  });
+
+  it("does not navigate on publish failure and preserves the batch for a successful retry", async () => {
+    const selected = batch(1), onPublished = vi.fn();
+    const form = new FormData(); form.set("intent", "publish");
+    save.mockResolvedValueOnce({ status: "error", message: "Fix price" });
+    expect((await submitProductWithImages({}, form, selected, { ...dependencies, onPublished })).status).toBe("error");
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(selected.files).toHaveLength(1);
+    await submitProductWithImages({}, form, selected, { ...dependencies, onPublished });
+    expect(onPublished).toHaveBeenCalledOnce();
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not navigate or save when a photo upload fails", async () => {
+    const form = new FormData(); form.set("intent", "publish");
+    const onPublished = vi.fn();
+    upload.mockResolvedValueOnce({ error: "network" });
+    finalize.mockResolvedValueOnce({ status: "error", message: "Not received" });
+    await submitProductWithImages({}, form, batch(1), { ...dependencies, onPublished });
+    expect(onPublished).not.toHaveBeenCalled();
+    expect(save).not.toHaveBeenCalled();
+  });
   it("uploads five full-size files directly while Server Actions receive only metadata and IDs", async () => {
     const selected = batch();
     const form = new FormData(); form.append("images", selected.files[0]); form.set("name", "Part");

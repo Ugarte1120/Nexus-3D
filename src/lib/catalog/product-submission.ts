@@ -12,6 +12,7 @@ type Dependencies = {
   upload: (ticket: ImageUploadTicket, file: File) => Promise<{ error: unknown }>;
   finalize: (id: string) => Promise<{ status: "success" } | { status: "error"; message: string }>;
   save: (previous: ProductFormState, form: FormData) => Promise<ProductFormState>;
+  onPublished?: () => void;
 };
 
 // This runs in the browser. Files are never arguments to a Server Action.
@@ -58,7 +59,9 @@ export async function submitProductWithImages(
       form.append("imageUploadId", ticket.id);
     }
     progress("Guardando producto…");
-    return preserve(await dependencies.save(previous, form));
+    const result = preserve(await dependencies.save(previous, form));
+    if (result.status === "success" && form.get("intent") === "publish") dependencies.onPublished?.();
+    return result;
   } catch {
     return preserve({ status: "error", message: "Se interrumpió el guardado. Intenta nuevamente; conservamos las imágenes ya subidas." });
   } finally {
