@@ -1,20 +1,12 @@
 import type { Metadata } from "next";
 import { getPrisma } from "@/db/client";
-import { PrinterStatus } from "@/generated/prisma/enums";
 import { requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user";
 import { BusinessSettingsForm } from "./business-settings-form";
 import { PrinterForm } from "./printer-form";
-import { updatePrinterStatus } from "./actions";
+import { PrinterStatusForm } from "./printer-status-form";
+import { CategoryManager } from "./category-manager";
 
 export const metadata: Metadata = { title: "Configuración" };
-
-const statusLabels: Record<PrinterStatus, string> = {
-  PLANNED: "Planeada",
-  AVAILABLE: "Disponible",
-  PRINTING: "Imprimiendo",
-  MAINTENANCE: "Mantenimiento",
-  OUT_OF_SERVICE: "Fuera de servicio",
-};
 
 export default async function ConfigurationPage({
   searchParams,
@@ -29,6 +21,7 @@ export default async function ConfigurationPage({
     prisma.business.findFirst({
       orderBy: { createdAt: "asc" },
       include: {
+        productCategories: { orderBy: [{ isActive: "desc" }, { name: "asc" }], include: { _count: { select: { products: true } } } },
         printers: {
           include: { technologyProfile: true },
           orderBy: { createdAt: "desc" },
@@ -86,6 +79,8 @@ export default async function ConfigurationPage({
         </div>
       </section>
 
+      {business ? <CategoryManager categories={business.productCategories.map(category => ({ id: category.id, name: category.name, isActive: category.isActive, productCount: category._count.products }))} /> : null}
+
       <section id="impresoras" className="scroll-mt-6 space-y-6">
         <div className="surface-card overflow-hidden">
           <div className="border-b border-line px-6 py-5 md:px-8">
@@ -135,30 +130,7 @@ export default async function ConfigurationPage({
                       {business.currencyCode} {printer.machineHourlyCost.toString()} por hora
                     </p>
                   </div>
-                  <form action={updatePrinterStatus} className="flex items-center gap-2">
-                    <input type="hidden" name="printerId" value={printer.id} />
-                    <label className="sr-only" htmlFor={`status-${printer.id}`}>
-                      Estado de {printer.name}
-                    </label>
-                    <select
-                      id={`status-${printer.id}`}
-                      name="status"
-                      defaultValue={printer.status}
-                      className="h-10 rounded-lg border border-line bg-surface px-3 text-xs font-semibold text-ink"
-                    >
-                      {Object.entries(statusLabels).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                    <button
-                      type="submit"
-                      className="h-10 rounded-lg border border-line px-3 text-xs font-semibold text-brand-800 transition hover:border-brand-300 hover:bg-brand-50"
-                    >
-                      Actualizar
-                    </button>
-                  </form>
+                  <PrinterStatusForm printerId={printer.id} printerName={printer.name} status={printer.status} />
                 </article>
               ))}
             </div>

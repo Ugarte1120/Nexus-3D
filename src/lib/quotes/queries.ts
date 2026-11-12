@@ -7,6 +7,8 @@ export const quoteDetailSelect = {
   id: true, businessId: true, customerId: true, status: true, validUntil: true,
   notes: true, contactName: true, contactEmail: true, contactPhone: true,
   requestId: true, originalMessage: true, internalNotes: true, deliveryTerms: true,
+  rootQuoteId: true, previousVersionId: true, versionNumber: true, adjustmentReason: true, supersededAt: true,
+  nextVersion: { select: { id: true, versionNumber: true, issuedAt: true } },
   paymentTerms: true, revision: true, issuedAt: true, createdAt: true, updatedAt: true,
   business: { select: { name: true, currencyCode: true, locale: true, timezone: true } },
   customer: { select: { id: true, name: true, email: true, phone: true } },

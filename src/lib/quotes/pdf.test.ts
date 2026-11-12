@@ -57,6 +57,19 @@ describe("professional quotation document", () => {
     expect(JSON.stringify(data)).not.toContain("ORIGINAL-REQUEST");
     expect(data).not.toHaveProperty("internalNotes");
   });
+  it("prints commercial version, public adjustment reason and comments in the actual customer PDF", async () => {
+    const quote = { ...detail(), versionNumber: 2, adjustmentReason: "Ajuste acordado por acabado especial" };
+    expect(quotePdfData(quote, new Date(), false)).toMatchObject({ versionNumber: 2, adjustmentReason: "Ajuste acordado por acabado especial" });
+    const bytes = await renderQuotePdf(quote);
+    const text = pdfPageStreams(bytes).map(streamText).join("").replace(/\s+/g, " ");
+    expect(text).toContain("Versión 2");
+    expect(text).toContain("MOTIVO DEL AJUSTE");
+    expect(text).toContain("Ajuste acordado por acabado especial");
+    expect(text).toContain("COMENTARIOS PARA EL CLIENTE");
+    expect(text).toContain("Acabado mate y personalización");
+    expect(text).not.toContain("INTERNAL-SECRET");
+    expect(text).not.toContain("ORIGINAL-REQUEST");
+  });
   it("renders actual multipage PDFs with embedded logo, photo, terms and pagination", async () => {
     const logo = await prepareQuoteLogo(await readFile(new URL("../../../public/brand/nexus-02-horizontal-dark.png", import.meta.url)));
     const image = await sharp({ create: { width: 100, height: 100, channels: 3, background: "#00a6cf" } }).jpeg().toBuffer();

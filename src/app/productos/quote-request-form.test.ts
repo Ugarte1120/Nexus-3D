@@ -18,4 +18,14 @@ describe("public quotation contact fields", () => {
     expect(html).toContain("Correo electrónico (opcional)");
     expect(html).not.toContain("Ingresa al menos correo o teléfono");
   });
+  it("supports a multi-product request with one set of contact fields and no purchase language", () => {
+    const html = renderToStaticMarkup(createElement(QuoteRequestForm, { items: [{ productId: "first", quantity: 2, message: "Blue" }, { productId: "second", quantity: 3, message: null }] }));
+    expect(html).toContain('name="items"');
+    expect(html).not.toContain('name="productId"');
+    expect(html).not.toContain('name="quantity"');
+    expect(html.match(/name="phone"/g)).toHaveLength(1);
+    expect(html).toContain("Comentarios generales (opcional)");
+    expect(html).toContain("Enviar solicitud de cotización");
+    expect(html).not.toMatch(/carrito|checkout|pagar|finalizar compra/i);
+  });
 });

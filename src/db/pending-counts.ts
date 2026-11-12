@@ -8,7 +8,7 @@ export async function getPendingCounts(businessId: string): Promise<PendingCount
   const prisma = getPrisma();
   const [requests, quotes, orders, production, inventory] = await Promise.all([
     prisma.quoteRequest.count({ where: { businessId, status: "NEW" } }),
-    prisma.quote.count({ where: { businessId, OR: [
+    prisma.quote.count({ where: { businessId, supersededAt: null, OR: [
       { status: "DRAFT" },
       { status: "ACCEPTED", order: null },
     ] } }),

@@ -183,25 +183,38 @@ export async function createPrinter(
   }
 }
 
-export async function updatePrinterStatus(formData: FormData): Promise<void> {
+export type PrinterStatusFormState = WorkshopFormState & { printerStatus?: PrinterStatus };
+
+export async function updatePrinterStatus(
+  _previousState: PrinterStatusFormState,
+  formData: FormData,
+): Promise<PrinterStatusFormState> {
   await requireAuthenticatedUser();
   const prisma = getPrisma();
 
   const printerId = formData.get("printerId");
   const status = formData.get("status");
   if (typeof printerId !== "string" || !printerId || !isPrinterStatus(status)) {
-    throw new Error("Invalid printer status request");
+    return errorState("Selecciona una impresora y un estado válido.");
   }
 
-  const business = await prisma.business.findFirst({
-    orderBy: { createdAt: "asc" },
-    select: { id: true },
-  });
-  if (!business) throw new Error("Business not configured");
+  try {
+    const business = await prisma.business.findFirst({
+      orderBy: { createdAt: "asc" },
+      select: { id: true },
+    });
+    if (!business) return errorState("Configura el negocio antes de actualizar una impresora.");
 
-  await prisma.printer.updateMany({
-    where: { id: printerId, businessId: business.id },
-    data: { status },
-  });
-  revalidatePath("/configuracion");
+    const result = await prisma.printer.updateMany({
+      where: { id: printerId, businessId: business.id },
+      data: { status },
+    });
+    if (result.count !== 1) return errorState("La impresora ya no está disponible. Recarga la página e inténtalo nuevamente.");
+    revalidatePath("/configuracion");
+    revalidatePath("/produccion");
+    return { status: "success", message: "Estado de la impresora actualizado correctamente.", printerStatus: status };
+  } catch (error) {
+    console.error("Unable to update printer status", error);
+    return errorState("No fue posible actualizar el estado. Intenta nuevamente.");
+  }
 }

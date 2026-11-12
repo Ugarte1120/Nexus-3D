@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, PackageSearch, Search, SlidersHorizontal, X } from "lucide-react";
 import { useState } from "react";
 import { filterProducts } from "@/domain/catalog/filter-products";
+import { AddToQuoteList } from "./quote-list-controls";
 
 export type CatalogProduct = {
   id: string;
@@ -37,13 +38,13 @@ export function CatalogBrowser({ products }: { products: CatalogProduct[] }) {
     </div>}
     <p role="status" className="my-4 text-sm text-muted">{visible.length} {visible.length === 1 ? "producto" : "productos"}{category ? ` en ${category}` : " para descubrir"}</p>
     {visible.length ? <div className="grid grid-cols-2 gap-x-3 gap-y-7 sm:gap-6 lg:grid-cols-3 xl:grid-cols-4">
-      {visible.map(product => <Link key={product.id} href={`/productos/${product.slug}`} className="group min-w-0 rounded-2xl focus-visible:outline-offset-4">
+      {visible.map(product => <article key={product.id} className="min-w-0"><Link href={`/productos/${product.slug}`} className="group block rounded-2xl focus-visible:outline-offset-4">
         <div className="relative aspect-square overflow-hidden rounded-2xl border border-line/60 bg-brand-50">
           {product.image ? <Image src={product.image.url} alt={product.image.alt} fill sizes="(max-width: 640px) 50vw, (max-width: 1024px) 50vw, 25vw" className="object-contain p-2 transition duration-300 group-hover:scale-105" /> : <div className="flex h-full flex-col items-center justify-center gap-3 p-3 text-center text-brand-700"><PackageSearch aria-hidden="true" className="size-9 opacity-60" /><span className="text-xs">Imagen próximamente</span></div>}
           <span className="absolute right-2 bottom-2 grid size-8 place-items-center rounded-full bg-surface/95 text-brand-800 sm:size-10"><ArrowUpRight aria-hidden="true" className="size-4" /></span>
         </div>
         <div className="px-1 pt-3"><p className="text-[11px] font-semibold text-muted">{product.category}</p><h3 className="mt-1 text-sm font-semibold leading-5 text-ink group-hover:text-brand-700 sm:text-base">{product.name}</h3><p className="mt-2 text-sm font-bold text-brand-800 sm:text-base"><span className="font-normal text-muted">Desde </span>{product.price}</p></div>
-      </Link>)}
+      </Link><AddToQuoteList product={{ id: product.id, name: product.name, slug: product.slug }} /></article>)}
     </div> : <div className="rounded-3xl border border-dashed border-line bg-surface px-5 py-14 text-center">
       <SlidersHorizontal aria-hidden="true" className="mx-auto size-8 text-brand-700" />
       <h3 className="mt-4 text-lg font-semibold">{products.length ? "No encontramos coincidencias" : "Estamos preparando nuevas ideas"}</h3>

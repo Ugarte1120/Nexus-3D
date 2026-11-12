@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   rateLimit: vi.fn(), transaction: vi.fn(),
-  product: { findFirst: vi.fn() },
+  product: { findFirst: vi.fn(), findMany: vi.fn() },
   quoteRequest: { findFirst: vi.fn(), create: vi.fn() },
 }));
 vi.mock("@/db/client", () => ({ getPrisma: () => ({ product: mocks.product }) }));
@@ -21,6 +21,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.rateLimit.mockResolvedValue(true);
   mocks.product.findFirst.mockResolvedValue({ id: "product", businessId: "business", slug: "product" });
+  mocks.product.findMany.mockResolvedValue([{ id: "product" }]);
   mocks.transaction.mockImplementation((_id, work) => work({ product: mocks.product, quoteRequest: mocks.quoteRequest }));
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -58,7 +59,8 @@ describe("public quote submissions", () => {
   it("checks publication and duplicates again under the business lock", async () => {
     expect((await submitQuoteRequest({}, request())).status).toBe("success");
     expect(mocks.transaction).toHaveBeenCalledWith("business", expect.any(Function));
-    expect(mocks.product.findFirst).toHaveBeenCalledTimes(2);
+    expect(mocks.product.findFirst).toHaveBeenCalledTimes(1);
+    expect(mocks.product.findMany).toHaveBeenCalledExactlyOnceWith({ where: { id: { in: ["product"] }, businessId: "business", isPublished: true, isActive: true }, select: { id: true } });
     expect(mocks.quoteRequest.create).toHaveBeenCalledTimes(1);
   });
   it("acknowledges a duplicate without creating another request", async () => {
@@ -67,7 +69,7 @@ describe("public quote submissions", () => {
     expect(mocks.quoteRequest.create).not.toHaveBeenCalled();
   });
   it("does not create requests for a product removed during submission", async () => {
-    mocks.product.findFirst.mockResolvedValueOnce({ id: "product", businessId: "business" }).mockResolvedValueOnce(null);
+    mocks.product.findMany.mockResolvedValue([]);
     expect((await submitQuoteRequest({}, request())).status).toBe("error");
     expect(mocks.quoteRequest.create).not.toHaveBeenCalled();
   });
@@ -75,5 +77,36 @@ describe("public quote submissions", () => {
     const data = request(); data.set("website", "spam");
     expect((await submitQuoteRequest({}, data)).status).toBe("success");
     expect(mocks.rateLimit).not.toHaveBeenCalled();
+  });
+  it("creates one request with all validated lines and ignores client price/business fields", async () => {
+    const data = request();
+    data.set("items", JSON.stringify([{ productId: "product", quantity: 2, message: " Blue ", unitPrice: 1 }, { productId: "second", quantity: 5, message: "Name" }]));
+    mocks.product.findMany.mockResolvedValue([{ id: "product" }, { id: "second" }]);
+    expect((await submitQuoteRequest({}, data)).status).toBe("success");
+    expect(mocks.product.findMany).toHaveBeenCalledWith({ where: { id: { in: ["product", "second"] }, businessId: "business", isPublished: true, isActive: true }, select: { id: true } });
+    expect(mocks.quoteRequest.create).toHaveBeenCalledExactlyOnceWith({ data: expect.objectContaining({ businessId: "business", items: { create: [
+      { productId: "product", quantity: 2, message: "Blue", position: 0 },
+      { productId: "second", quantity: 5, message: "Name", position: 1 },
+    ] } }) });
+  });
+  it.each(["[]", "{}", "not json", JSON.stringify([{ productId: "product", quantity: 0 }]), JSON.stringify([{ productId: "product", quantity: 1 }, { productId: "product", quantity: 2 }])])("rejects invalid lists before querying or inserting (%s)", async items => {
+    const data = request(); data.set("items", items);
+    expect((await submitQuoteRequest({}, data)).status).toBe("error");
+    expect(mocks.product.findFirst).not.toHaveBeenCalled();
+    expect(mocks.quoteRequest.create).not.toHaveBeenCalled();
+  });
+  it("rejects the whole list when a product belongs to another business or is unavailable", async () => {
+    const data = request(); data.set("items", JSON.stringify([{ productId: "product", quantity: 1 }, { productId: "other-business", quantity: 2 }]));
+    mocks.product.findMany.mockResolvedValue([{ id: "product" }]);
+    expect((await submitQuoteRequest({}, data)).status).toBe("error");
+    expect(mocks.quoteRequest.create).not.toHaveBeenCalled();
+  });
+  it("deduplicates the entire selection, not just the first product", async () => {
+    const data = request(); data.set("items", JSON.stringify([{ productId: "product", quantity: 2 }, { productId: "second", quantity: 3, message: "Red" }]));
+    mocks.product.findMany.mockResolvedValue([{ id: "product" }, { id: "second" }]);
+    await submitQuoteRequest({}, data);
+    const where = mocks.quoteRequest.findFirst.mock.calls[0][0].where;
+    expect(where.items).toEqual({ every: { productId: { in: ["product", "second"] } } });
+    expect(where.AND).toEqual([{ items: { some: { productId: "product", quantity: 2, message: null } } }, { items: { some: { productId: "second", quantity: 3, message: "Red" } } }]);
   });
 });

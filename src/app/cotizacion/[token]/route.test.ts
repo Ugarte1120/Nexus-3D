@@ -24,11 +24,18 @@ describe("public shared quotation PDF contract", () => {
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect(response.headers.get("referrer-policy")).toBe("no-referrer");
     expect(response.headers.get("x-robots-tag")).toContain("noindex");
-    expect(mocks.find).toHaveBeenCalledWith({ where: { tokenHash: hashQuoteShareToken(token), expiresAt: { gt: expect.any(Date) }, quote: { issuedAt: { not: null } } }, select: { quote: { select: { id: true, issuedPdf: true } } } });
+    expect(mocks.find).toHaveBeenCalledWith({ where: { tokenHash: hashQuoteShareToken(token), expiresAt: { gt: expect.any(Date) }, quote: { issuedAt: { not: null } } }, select: { quote: { select: { id: true, issuedPdf: true, supersededAt: true } } } });
   });
   it("allows downloading with the quotation filename", async () => {
     const response = await GET(request("?download=1"), context());
     expect(response.headers.get("content-disposition")).toMatch(/^attachment; filename="COT-.*\.pdf"$/);
+  });
+  it("warns clients that an old shared version was replaced instead of silently serving it as current", async () => {
+    mocks.find.mockResolvedValue({ quote: { id: "old", issuedPdf: new Uint8Array([1]), supersededAt: new Date() } });
+    const response = await GET(request(), context());
+    expect(response.status).toBe(410);
+    expect(await response.json()).toEqual({ error: expect.stringContaining("reemplazada") });
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
   });
   it("rejects malformed tokens before accessing the database", async () => {
     expect((await GET(request(), context("bad"))).status).toBe(404);

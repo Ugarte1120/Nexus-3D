@@ -29,7 +29,7 @@ describe("pending counts", () => {
   it("scopes every query to the business and only includes actionable states", async () => {
     await getPendingCounts("business");
     expect(mocks.quoteRequest.count).toHaveBeenCalledWith({ where: { businessId: "business", status: "NEW" } });
-    expect(mocks.quote.count).toHaveBeenCalledWith({ where: { businessId: "business", OR: [
+    expect(mocks.quote.count).toHaveBeenCalledWith({ where: { businessId: "business", supersededAt: null, OR: [
       { status: "DRAFT" }, { status: "ACCEPTED", order: null },
     ] } });
     expect(mocks.order.count).toHaveBeenCalledWith({ where: { businessId: "business", status: { in: ["PENDING", "READY"] } } });

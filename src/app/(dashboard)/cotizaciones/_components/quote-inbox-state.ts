@@ -5,7 +5,7 @@ export type InboxTab = "requests" | "quotes" | "closed";
 export const inboxStatusLabels = {
   requests: requestLabels,
   quotes: { DRAFT: quoteLabels.DRAFT, SENT: quoteLabels.SENT },
-  closed: { ACCEPTED: quoteLabels.ACCEPTED, REJECTED: quoteLabels.REJECTED, EXPIRED: quoteLabels.EXPIRED },
+  closed: { ACCEPTED: quoteLabels.ACCEPTED, REJECTED: quoteLabels.REJECTED, EXPIRED: quoteLabels.EXPIRED, SUPERSEDED: "Reemplazada" },
 };
 
 export function isClosedQuote(status: string) {

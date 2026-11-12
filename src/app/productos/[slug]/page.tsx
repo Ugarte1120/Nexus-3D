@@ -7,6 +7,7 @@ import { formatMoney } from "@/domain/operations/format";
 import { CatalogHeader } from "../_components/catalog-header";
 import { ProductGallery } from "../_components/product-gallery";
 import { ProductInquiry } from "../_components/product-inquiry";
+import { AddToQuoteList } from "../_components/quote-list-controls";
 
 async function getProduct(slug: string) {
   const business = await getPrimaryBusiness();
@@ -37,6 +38,7 @@ export default async function PublicProductPage({ params }: { params: Promise<{ 
         <p className="whitespace-pre-line text-sm leading-7 text-muted sm:text-base">{product.publicDescription || "Una pieza fabricada en 3D. Cuéntanos qué necesitas y revisaremos las opciones contigo."}</p>
         <div className="my-6 flex flex-wrap gap-2 text-xs font-medium text-brand-800"><span className="flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-2"><Layers aria-hidden="true" className="size-4" />Fabricación 3D</span><span className="flex items-center gap-1.5 rounded-full bg-brand-50 px-3 py-2"><Palette aria-hidden="true" className="size-4" />Consulta personalización</span></div>
         <ProductInquiry productId={product.id} productName={product.name} price={price} />
+        <AddToQuoteList product={{ id: product.id, name: product.name, slug: product.slug! }} />
         <div className="mt-7 border-t border-line pt-5"><h2 className="text-sm font-semibold">¿Cómo funciona?</h2><ol className="mt-3 space-y-3 text-sm text-muted">{["Cuéntanos la cantidad y cómo imaginas tu pieza.", "Revisamos material, acabado y disponibilidad.", "Te contactamos para confirmar precio y detalles."].map(text => <li key={text} className="flex gap-2"><Check aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-brand-700" />{text}</li>)}</ol><p className="mt-4 text-xs leading-5 text-muted">El precio final puede variar según cantidad, material y personalización. Esta solicitud no confirma un pedido.</p></div>
       </section>
     </div>

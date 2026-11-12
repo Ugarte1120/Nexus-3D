@@ -17,6 +17,7 @@ export type QuoteEditorData = {
   contactName: string; contactEmail: string; contactPhone: string; validUntil: string;
   notes: string; internalNotes: string; deliveryTerms: string; paymentTerms: string;
   customerId: string | null; customerName: string | null; orderId: string | null; issued: boolean;
+  versionNumber: number; adjustmentReason: string; previousVersionId: string | null; supersededAt: string | null; familyHasOrder: boolean; nextVersionId: string | null;
   items: { id: string; description: string; quantity: number; unitPrice: string; imageUrl: string | null }[];
 };
 
@@ -44,7 +45,8 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
   const [notesDirty, setNotesDirty] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [state, action, pending] = useActionState<QuoteFormState, FormData>(submitQuoteAction, {});
-  const editable = quote.status === "DRAFT" && !quote.issued;
+  const blocked = Boolean(quote.supersededAt || quote.familyHasOrder);
+  const editable = quote.status === "DRAFT" && !quote.issued && !blocked;
   const revision = state.revision ?? values.revision;
   const stale = editable && quote.revision !== revision;
   const total = quoteTotal(values.items);
@@ -52,7 +54,7 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
 
   useUnsavedChanges(dirty || notesDirty);
 
-  function field(name: "contactName" | "contactEmail" | "contactPhone" | "notes" | "deliveryTerms" | "paymentTerms") {
+  function field(name: "contactName" | "contactEmail" | "contactPhone" | "notes" | "deliveryTerms" | "paymentTerms" | "adjustmentReason") {
     return { name, value: values[name], onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => { setValues(current => ({ ...current, [name]: event.target.value })); setDirty(true); setValidationError(""); } };
   }
   function changeItem(id: string, key: "description" | "quantity" | "unitPrice", value: string) {
@@ -77,7 +79,7 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
         requestAnimationFrame(() => { target.focus(); target.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); });
       }}>
         <input type="hidden" name="intent" value="save" /><input type="hidden" name="quoteId" value={quote.id} /><input type="hidden" name="revision" value={revision} />
-        {!editable && <p className="flex items-start gap-2 rounded-xl border border-line bg-surface p-4 text-sm text-muted"><LockKeyhole size={18} className="shrink-0" />La propuesta comercial está cerrada para conservar el documento emitido. Puedes seguir agregando notas internas.</p>}
+        {!editable && <p className="flex items-start gap-2 rounded-xl border border-line bg-surface p-4 text-sm text-muted"><LockKeyhole size={18} className="shrink-0" />{quote.supersededAt ? "Esta versión fue reemplazada y no puede aceptarse ni generar pedidos." : quote.familyHasOrder ? "Esta cotización ya tiene un pedido. Las versiones comerciales están cerradas." : "El PDF emitido se conserva. Usa Recotizar para preparar una nueva versión con otros precios o comentarios."} Puedes seguir agregando notas internas.</p>}
         {stale && <p role="alert" className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">Esta cotización cambió en otra sesión. Recarga el detalle antes de continuar; tus cambios no se han sobrescrito.</p>}
         <fieldset disabled={!editable || pending} className="min-w-0 space-y-6">
           <section id={`${formId}-details`} data-quote-panel="details" className={`surface-card p-4 sm:p-6 ${panel !== "details" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Contacto</p><h3 className="section-title">Datos del cliente</h3>
@@ -105,11 +107,11 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
               </div> : <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{item.description}</p>}
             </details>)}</div>
           </section>
-          <section data-quote-panel="details" className={`surface-card p-4 sm:p-6 ${panel !== "details" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Información del PDF</p><h3 className="section-title">Condiciones y observaciones</h3>{!editable ? <dl className="mt-4 grid gap-4 text-sm"><ReadOnly label="Válida hasta" value={quote.validUntil} /><ReadOnly label="Entrega" value={values.deliveryTerms} /><ReadOnly label="Pago" value={values.paymentTerms} /><ReadOnly label="Observaciones para el cliente" value={values.notes} /></dl> : <div className="mt-5 grid gap-4">
+          <section data-quote-panel="products" className={`surface-card p-4 sm:p-6 ${panel !== "products" ? "max-xl:hidden" : ""}`}><h3 className="section-title">Comentarios para el cliente</h3><p className="mt-2 text-sm text-muted">Se incluyen en el PDF. Explica aquí los alcances o cambios de la propuesta; no son notas internas.</p>{editable ? <div className="mt-4 space-y-4">{quote.previousVersionId && <FormField label="Motivo del ajuste (visible para el cliente)"><textarea {...field("adjustmentReason")} required maxLength={3000} rows={3} placeholder="Ej. Ajuste acordado por el acabado especial y la personalización solicitada" className={quoteInput} /></FormField>}<FormField label="Comentarios visibles para el cliente"><textarea {...field("notes")} maxLength={3000} rows={4} placeholder="Acabado, personalización, alcance y aclaraciones de la propuesta" className={quoteInput} /></FormField></div> : <dl className="mt-4 space-y-4">{quote.previousVersionId && <ReadOnly label="Motivo del ajuste" value={values.adjustmentReason} />}<ReadOnly label="Comentarios para el cliente" value={values.notes} /></dl>}</section>
+          <section data-quote-panel="details" className={`surface-card p-4 sm:p-6 ${panel !== "details" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Información del PDF</p><h3 className="section-title">Condiciones de la propuesta</h3>{!editable ? <dl className="mt-4 grid gap-4 text-sm"><ReadOnly label="Válida hasta" value={quote.validUntil} /><ReadOnly label="Entrega" value={values.deliveryTerms} /><ReadOnly label="Pago" value={values.paymentTerms} /></dl> : <div className="mt-5 grid gap-4">
             <p className="rounded-xl border border-line bg-canvas p-3 text-sm leading-6 text-muted">Vigencia de {QUOTE_VALIDITY_DAYS} días a partir de la emisión del PDF definitivo. La fecha de vencimiento se asigna automáticamente al generarlo.</p>
             <FormField label="Tiempo estimado de entrega"><textarea {...field("deliveryTerms")} maxLength={2000} rows={2} placeholder="Ej. 5 días hábiles a partir del anticipo" className={quoteInput} /></FormField>
             <FormField label="Condiciones de pago"><textarea {...field("paymentTerms")} maxLength={2000} rows={2} placeholder="Ej. anticipo y pago restante contra entrega" className={quoteInput} /></FormField>
-            <FormField label="Observaciones visibles para el cliente"><textarea {...field("notes")} maxLength={3000} rows={4} placeholder="Acabado, personalización, alcance y aclaraciones de la propuesta" className={quoteInput} /></FormField>
           </div>}</section>
         </fieldset>
       </form>
@@ -119,17 +121,22 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
       <section className="overflow-hidden rounded-2xl border border-line bg-surface"><div className="bg-brand-950 p-5 text-white sm:p-6"><p className="text-xs font-semibold uppercase tracking-widest text-white/70">Resumen de la propuesta</p><p className="mt-3 break-words text-xl font-semibold">{values.contactName}</p><p className="mt-2 text-3xl font-bold">{formatMoney(total, quote.currency)}</p><p className="mt-2 text-sm text-white/70">{values.items.reduce((s, item) => s + item.quantity, 0)} unidades · {quote.currency}</p></div>
         <div className="space-y-5 p-5"><p className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={17} />{quote.status === "DRAFT" && quote.issued ? "PDF listo · pendiente de envío" : quoteLabels[quote.status]}</p>
           <button type="button" onClick={() => setPanel("products")} className="min-h-12 w-full rounded-xl border border-line px-3 text-sm font-semibold xl:hidden">{editable ? "Editar" : "Ver"} {values.items.length} {values.items.length === 1 ? "producto" : "productos"} →</button>
-          {quote.issued && <WhatsAppActions quoteId={quote.id} phone={quote.contactPhone} disabled={dirty || pending || stale} closed={quote.status === "REJECTED" || quote.status === "EXPIRED"} />}
-          {quote.status === "DRAFT" && (!quote.issued ? <ActionForm intent="issue" values={{ quoteId: quote.id, revision: String(quote.revision) }} label="Generar PDF definitivo" disabled={dirty || pending || stale} confirmationSummary={confirmationSummary} confirm="Revisa la propuesta antes de generar el documento que compartirás con el cliente." /> : <ActionForm intent="status" values={{ quoteId: quote.id, status: "SENT", revision: String(quote.revision) }} label="Marcar como enviada" disabled={dirty || pending} confirmationSummary={confirmationSummary} confirm="¿Confirmas que ya compartiste el PDF definitivo con el cliente?" />)}
-          {quote.status === "SENT" && <div className="space-y-4">
+          <p className="text-sm font-semibold">Versión {quote.versionNumber}{quote.supersededAt ? " · Reemplazada" : ""}</p>
+          {blocked && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{quote.supersededAt ? "Esta versión fue reemplazada. Consulta la siguiente versión; no puede aceptarse ni generar pedidos." : "Ya existe un pedido para esta cotización. No se permiten nuevas versiones."}</p>}
+          <button type="button" onClick={() => setPanel("products")} className="min-h-11 w-full rounded-xl border border-line px-3 text-sm font-semibold xl:hidden">{editable ? "Editar" : "Ver"} comentarios para el cliente →</button>
+          {quote.nextVersionId && <Link href={`/cotizaciones/${quote.nextVersionId}`} className={`${primaryButton} w-full`}>Abrir siguiente versión</Link>}
+          {!blocked && !quote.nextVersionId && (quote.issued || quote.status === "SENT" || quote.status === "ACCEPTED") && (quote.status === "DRAFT" || quote.status === "SENT" || quote.status === "ACCEPTED") && <ActionForm intent="requote" values={{ quoteId: quote.id }} label="Recotizar" secondary disabled={dirty || notesDirty || pending} confirm="Se creará un nuevo borrador. El PDF anterior se conserva y la nueva propuesta requerirá otra aceptación del cliente." />}
+          {quote.issued && !quote.supersededAt && (!quote.familyHasOrder || quote.orderId) && <WhatsAppActions quoteId={quote.id} phone={quote.contactPhone} disabled={dirty || pending || stale} closed={quote.status === "REJECTED" || quote.status === "EXPIRED"} />}
+          {!blocked && quote.status === "DRAFT" && (!quote.issued ? <ActionForm intent="issue" values={{ quoteId: quote.id, revision: String(quote.revision) }} label="Generar PDF definitivo" disabled={dirty || pending || stale || Boolean(quote.previousVersionId && !values.adjustmentReason.trim())} confirmationSummary={confirmationSummary} confirm={quote.previousVersionId ? "La nueva versión reemplazará la propuesta anterior y requerirá una nueva aceptación. ¿Emitir el PDF?" : "Revisa la propuesta antes de generar el documento que compartirás con el cliente."} /> : <ActionForm intent="status" values={{ quoteId: quote.id, status: "SENT", revision: String(quote.revision) }} label="Marcar como enviada" disabled={dirty || pending} confirmationSummary={confirmationSummary} confirm="¿Confirmas que ya compartiste el PDF definitivo con el cliente?" />)}
+          {!blocked && quote.status === "SENT" && <div className="space-y-4">
             <ActionForm formId={acceptanceFormId} intent="status" values={{ quoteId: quote.id, status: "ACCEPTED", revision: String(quote.revision) }} label="Aceptada por cliente" confirmationSummary={confirmationSummary} onPendingChange={setAcceptancePending} confirm="Continúa solo si el cliente ya confirmó que acepta los productos, precios y condiciones de esta cotización." />
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1"><ActionForm intent="status" values={{ quoteId: quote.id, status: "REJECTED" }} label="Rechazada" confirm="¿Confirmas que el cliente rechazó la propuesta?" secondary tone="danger" /><ActionForm intent="status" values={{ quoteId: quote.id, status: "EXPIRED" }} label="Marcar vencida" confirm="¿Quieres cerrar esta propuesta como vencida?" secondary tone="blue" /></div>
           </div>}
-          {quote.status === "ACCEPTED" && (quote.orderId ? <Link href="/pedidos" className={`${primaryButton} w-full`}>Ver pedidos</Link> : <ActionForm intent="order" values={{ quoteId: quote.id }} label="Crear pedido" confirm="¿Crear el pedido con los productos y precios aceptados?" />)}
-          {quote.status === "ACCEPTED" && <p className="flex items-start gap-2 text-xs leading-5 text-muted"><Check size={16} className="shrink-0" />Aceptada por el cliente. No es una aprobación interna.</p>}
+          {quote.orderId ? <Link href="/pedidos" className={`${primaryButton} w-full`}>Ver pedidos</Link> : !blocked && quote.status === "ACCEPTED" && <ActionForm intent="order" values={{ quoteId: quote.id }} label="Crear pedido" confirm="¿Crear el pedido con los productos y precios aceptados?" />}
+          {quote.status === "ACCEPTED" && !quote.supersededAt && <p className="flex items-start gap-2 text-xs leading-5 text-muted"><Check size={16} className="shrink-0" />Aceptada por el cliente. No es una aprobación interna.</p>}
           <PdfActions quoteId={quote.id} disabled={dirty || pending || stale} issued={quote.issued} />
-          {!quote.issued && quote.status !== "DRAFT" && <p className="text-xs leading-5 text-muted">Cotización anterior a este flujo: no hay PDF original archivado. La vista previa se reconstruye como borrador con los datos disponibles.</p>}
-          {quote.status === "SENT" && !quote.customerId && <div className="space-y-2 border-t border-line pt-4">
+          {!quote.issued && quote.status !== "DRAFT" && !quote.previousVersionId && <p className="text-xs leading-5 text-muted">Cotización anterior a este flujo: no hay PDF original archivado. La vista previa se reconstruye como borrador con los datos disponibles.</p>}
+          {!blocked && quote.status === "SENT" && !quote.customerId && <div className="space-y-2 border-t border-line pt-4">
             <FormField label="Cliente asociado"><select name="customerId" form={acceptanceFormId} defaultValue="" disabled={acceptancePending} aria-describedby={customerHelpId} className={quoteInput}><option value="">Detectar automáticamente</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.email || customer.phone}</option>)}</select></FormField>
             <p id={customerHelpId} className="text-xs leading-5 text-muted">Se detectará automáticamente al aceptar. Selecciona uno solo si necesitas vincularlo manualmente.</p>
           </div>}

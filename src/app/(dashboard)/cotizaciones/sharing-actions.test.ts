@@ -37,6 +37,7 @@ describe("authenticated quotation sharing", () => {
     [{ ...quote(), issuedAt: null }, "PDF definitivo"],
     [{ ...quote(), status: "REJECTED" }, "cerrada"],
     [{ ...quote(), status: "EXPIRED" }, "cerrada"],
+    [{ ...quote(), supersededAt: new Date() }, "reemplazada"],
     [{ ...quote(), validUntil: new Date("2000-01-01") }, "vigencia"],
     [{ ...quote(), contactPhone: null }, "teléfono"],
   ])("does not create links when the quote cannot be shared", async (record, error) => {

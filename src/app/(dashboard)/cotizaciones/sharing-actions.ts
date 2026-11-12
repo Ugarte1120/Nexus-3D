@@ -22,10 +22,12 @@ export async function prepareQuoteWhatsApp(quoteId: string): Promise<QuoteShareR
     const result = await withBusinessTransaction(admin.businessId, async tx => {
       const quote = await tx.quote.findFirst({ where: { id: quoteId, businessId: admin.businessId, issuedPdf: { not: null } }, select: {
         id: true, issuedAt: true, status: true, validUntil: true, contactPhone: true, contactName: true,
+        supersededAt: true,
         business: { select: { name: true, timezone: true } },
       } });
       if (!quote) throw new QuoteWorkflowError("No hay un PDF definitivo disponible para esta cotización.");
       if (!quote.issuedAt) throw new QuoteWorkflowError("Genera el PDF definitivo antes de compartir la cotización.");
+      if (quote.supersededAt) throw new QuoteWorkflowError("Esta versión fue reemplazada. Comparte la versión vigente de la cotización.");
       if (quote.status === "REJECTED" || quote.status === "EXPIRED") throw new QuoteWorkflowError("Esta cotización está cerrada. Prepara una nueva propuesta.");
       assertNotExpired(quote.validUntil, new Date(), quote.business.timezone);
       const link = createQuoteShareLink();

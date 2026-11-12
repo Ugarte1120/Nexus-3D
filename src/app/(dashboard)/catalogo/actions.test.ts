@@ -3,6 +3,7 @@ import { Prisma } from "@/generated/prisma/client";
 
 const mocks = vi.hoisted(() => ({
   material: { findMany: vi.fn() }, printer: { findFirst: vi.fn() },
+  productCategory: { findFirst: vi.fn() },
   product: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn() },
   productImage: { create: vi.fn(), findMany: vi.fn() },
   productImageUpload: { findMany: vi.fn(), update: vi.fn() },
@@ -30,6 +31,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.material.findMany.mockResolvedValue([{ id: "material", unit: "GRAM", unitCost: new Prisma.Decimal(1) }]);
   mocks.printer.findFirst.mockResolvedValue({ id: "printer", machineHourlyCost: 1, powerWatts: 0 });
+  mocks.productCategory.findFirst.mockResolvedValue({ name: "Parts", isActive: true });
   mocks.product.findFirst.mockImplementation(async ({ where }) => where.id ? product : null);
   mocks.product.create.mockResolvedValue(product);
   mocks.product.update.mockResolvedValue(product);
@@ -40,6 +42,31 @@ beforeEach(() => {
 });
 
 describe("reference-only atomic product saves", () => {
+  it("rejects missing or foreign categories inside the business transaction", async () => {
+    mocks.productCategory.findFirst.mockResolvedValue(null);
+    expect(await saveProduct({}, data())).toMatchObject({ status: "error", message: expect.stringContaining("categoría activa") });
+    expect(mocks.productCategory.findFirst).toHaveBeenCalledWith({ where: { businessId: "business", name: "Parts" } });
+    expect(mocks.product.create).not.toHaveBeenCalled();
+  });
+  it("rejects an inactive category on a new product", async () => {
+    mocks.productCategory.findFirst.mockResolvedValue({ name: "Parts", isActive: false });
+    expect(await saveProduct({}, data())).toMatchObject({ status: "error" });
+    expect(mocks.product.create).not.toHaveBeenCalled();
+  });
+  it("preserves an inactive category already assigned to the edited product", async () => {
+    mocks.productCategory.findFirst.mockResolvedValue({ name: "Parts", isActive: false });
+    mocks.product.findFirst.mockResolvedValue({ ...product, category: "Parts" });
+    const form = data(); form.set("productId", "product");
+    expect(await saveProduct({}, form)).toMatchObject({ status: "success" });
+    expect(mocks.product.update).toHaveBeenCalled();
+  });
+  it("rejects switching an existing product to a different inactive category", async () => {
+    mocks.productCategory.findFirst.mockResolvedValue({ name: "Parts", isActive: false });
+    mocks.product.findFirst.mockResolvedValue({ ...product, category: "Other" });
+    const form = data(); form.set("productId", "product");
+    expect(await saveProduct({}, form)).toMatchObject({ status: "error" });
+    expect(mocks.product.update).not.toHaveBeenCalled();
+  });
   it("rejects raw files before saving the product", async () => {
     const form = data(); form.append("images", new File(["bytes"], "image.jpg", { type: "image/jpeg" }));
     expect((await saveProduct({}, form)).status).toBe("error");

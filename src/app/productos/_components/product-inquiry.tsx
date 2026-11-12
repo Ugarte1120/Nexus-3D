@@ -16,7 +16,7 @@ export function ProductInquiry({ productId, productName, price }: { productId: s
 
   return <>
     <details ref={details} id="consulta" onToggle={event => setExpanded(event.currentTarget.open)} className="group scroll-mt-24 rounded-2xl border border-line bg-surface">
-      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-brand-950 px-5 py-4 text-sm font-bold text-white [&::-webkit-details-marker]:hidden"><span className="flex items-center gap-2"><MessageCircle aria-hidden="true" className="size-5" />Solicitar cotización</span><ArrowRight aria-hidden="true" className="size-4 transition group-open:rotate-90" /></summary>
+      <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 rounded-2xl bg-brand-950 px-5 py-4 text-sm font-bold text-white [&::-webkit-details-marker]:hidden"><span className="flex items-center gap-2"><MessageCircle aria-hidden="true" className="size-5" />Cotizar solo este producto</span><ArrowRight aria-hidden="true" className="size-4 transition group-open:rotate-90" /></summary>
       <div className="p-4 sm:p-6"><QuoteRequestForm productId={productId} productName={productName} /></div>
     </details>
     <p className="mt-3 text-center text-xs leading-5 text-muted">Sin compromiso de compra. Confirmaremos los detalles contigo.</p>

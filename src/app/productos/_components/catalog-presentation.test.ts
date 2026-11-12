@@ -19,6 +19,8 @@ describe("customer catalog presentation", () => {
     expect(html).not.toContain("brightness-0");
     expect(html).not.toContain("<select");
     expect(html).not.toContain("Sistema");
+    expect(html).toContain('href="/productos/lista"');
+    expect(html).toContain("Mi lista");
   });
 
   it("renders accessible discovery controls and product links in the initial HTML", () => {
@@ -30,6 +32,8 @@ describe("customer catalog presentation", () => {
     expect(html).toContain("Lámpara lunar");
     expect(html).toContain("$150.00");
     expect(html).toContain("Imagen próximamente");
+    expect(html).toContain("Agregar a mi lista");
+    expect(html).toMatch(/<\/a><button[^>]*aria-label="Agregar Lámpara lunar a mi lista de cotización"/);
   });
 
   it("renders a useful empty catalog without dead filter buttons", () => {
@@ -63,6 +67,7 @@ describe("customer catalog presentation", () => {
     expect(html).toContain('id="consulta"');
     expect(html).not.toMatch(/<details[^>]*\bopen=/);
     expect(html).toContain("Cotizar esta pieza");
+    expect(html).toContain("Cotizar solo este producto");
     expect(html).toContain('autoComplete="name"');
     expect(html).toContain('autoComplete="email"');
     expect(html).toContain('autoComplete="tel"');

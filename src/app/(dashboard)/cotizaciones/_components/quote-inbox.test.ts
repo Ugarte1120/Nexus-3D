@@ -40,10 +40,17 @@ describe("quotation inbox tabs", () => {
   });
 
   it("classifies terminal states and keeps tab filters disjoint", () => {
-    for (const status of ["ACCEPTED", "REJECTED", "EXPIRED"]) expect(isClosedQuote(status)).toBe(true);
+    for (const status of ["ACCEPTED", "REJECTED", "EXPIRED", "SUPERSEDED"]) expect(isClosedQuote(status)).toBe(true);
     for (const status of ["DRAFT", "SENT"]) expect(isClosedQuote(status)).toBe(false);
     expect(Object.keys(inboxStatusLabels.quotes)).toEqual(["DRAFT", "SENT"]);
-    expect(Object.keys(inboxStatusLabels.closed)).toEqual(["ACCEPTED", "REJECTED", "EXPIRED"]);
+    expect(Object.keys(inboxStatusLabels.closed)).toEqual(["ACCEPTED", "REJECTED", "EXPIRED", "SUPERSEDED"]);
+  });
+  it("keeps superseded versions out of active opportunities while preserving their detail links", () => {
+    expect(render(["SENT", "SUPERSEDED"])).toContain("Cotizaciones · 1");
+    const html = render(["SUPERSEDED"]);
+    expect(html).toContain("Reemplazada");
+    expect(html).toContain('href="/cotizaciones/quote-SUPERSEDED"');
+    expect(restoreInboxFilter("quotes", "SUPERSEDED")).toEqual({ tab: "closed", status: "SUPERSEDED" });
   });
 
   it("migrates old closed-state filters and rejects incompatible saved filters", () => {

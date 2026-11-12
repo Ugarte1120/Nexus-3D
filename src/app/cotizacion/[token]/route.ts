@@ -18,9 +18,10 @@ export async function GET(request: Request, { params }: { params: Promise<{ toke
   try {
     const link = await getPrisma().quoteShareLink.findFirst({
       where: { tokenHash: hashQuoteShareToken(token), expiresAt: { gt: new Date() }, quote: { issuedAt: { not: null } } },
-      select: { quote: { select: { id: true, issuedPdf: true } } },
+      select: { quote: { select: { id: true, issuedPdf: true, supersededAt: true } } },
     });
     if (!link?.quote.issuedPdf?.length) return unavailable();
+    if (link.quote.supersededAt) return Response.json({ error: "Esta versión de la cotización fue reemplazada. Solicita a Nexus 3D la versión actualizada antes de confirmar." }, { status: 410, headers });
     const disposition = new URL(request.url).searchParams.get("download") === "1" ? "attachment" : "inline";
     return new Response(new Uint8Array(link.quote.issuedPdf), { headers: {
       ...headers, "Content-Type": "application/pdf",

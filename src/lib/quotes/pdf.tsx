@@ -20,6 +20,7 @@ export function quotePdfData(quote: QuoteDetail, issuedAt: Date, draft: boolean)
   // Explicit allowlist: internal notes and the customer's original request never enter the PDF.
   return {
     id: quote.id, businessName: quote.business.name, currency: quote.business.currencyCode,
+    versionNumber: quote.versionNumber, adjustmentReason: quote.adjustmentReason,
     date: date(quote.issuedAt ?? issuedAt, quote.business.timezone), validUntil: validUntil ? date(validUntil) : null, validityLegend,
     name: quote.contactName ?? quote.customer?.name ?? "Sin nombre",
     email: quote.contactEmail, phone: quote.contactPhone, notes: quote.notes,

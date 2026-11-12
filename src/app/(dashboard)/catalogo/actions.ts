@@ -21,6 +21,7 @@ export type ProductFormState = {
 };
 
 const toCents = (value: number) => Math.round(value * 100);
+class CategorySelectionError extends Error {}
 
 async function uniqueSlug(prisma: Prisma.TransactionClient, businessId: string, name: string) {
   const base = slugifyProductName(name) || "producto";
@@ -139,6 +140,10 @@ export async function saveProduct(
       if (uploads.some(upload => upload.productId && upload.productId !== targetId)) throw new ProductImageUploadError("La imagen pertenece a otro producto.");
       const current = targetId ? await tx.product.findFirst({ where: { id: targetId, businessId: business.id, isActive: true } }) : null;
       if (targetId && !current) throw new ProductImageUploadError("El producto no está disponible.");
+      const selectedCategory = await tx.productCategory.findFirst({ where: { businessId: business.id, name: category } });
+      if (!selectedCategory || (!selectedCategory.isActive && current?.category !== selectedCategory.name)) {
+        throw new CategorySelectionError("Selecciona una categoría activa del catálogo. Puedes administrarlas en Configuración.");
+      }
       const saved = targetId
       ? await tx.product.update({
           where: { id: targetId },
@@ -175,6 +180,7 @@ export async function saveProduct(
     revalidatePath(`/productos/${product.slug}`);
     return { status: "success", message: isPublished ? "Producto guardado y publicado." : "Producto guardado como borrador.", productId: product.id, imageCount };
   } catch (error) {
+    if (error instanceof CategorySelectionError) return { status: "error", message: error.message };
     if (error instanceof ProductImageUploadError) return { status: "error", message: error.message };
     console.error("Unable to save product");
     return { status: "error", message: "No fue posible guardar el producto. Revisa los valores e intenta nuevamente." };

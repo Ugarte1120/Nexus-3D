@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
     quoteRequest: { findFirst: vi.fn(), update: vi.fn() },
     product: { findFirst: vi.fn() },
     customer: { findMany: vi.fn(), findFirst: vi.fn(), create: vi.fn() },
-    order: { create: vi.fn() },
+    order: { create: vi.fn(), findFirst: vi.fn() },
   },
 }));
 vi.mock("@/db/client", () => ({ getPrisma: () => ({ $transaction: mocks.transaction }) }));
@@ -21,13 +21,14 @@ vi.mock("@/lib/quotes/queries", () => ({ getQuoteDetail: mocks.detail }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 vi.mock("next/navigation", () => ({ redirect: vi.fn() }));
 
-import { convertQuoteRequest, convertQuoteToOrder, createQuote, issueQuotePdf, saveQuote, saveQuoteInternalNotes, submitQuoteAction, updateQuoteStatus } from "./actions";
+import { convertQuoteRequest, convertQuoteToOrder, createQuote, issueQuotePdf, requote, saveQuote, saveQuoteInternalNotes, submitQuoteAction, updateQuoteStatus } from "./actions";
 
 const form = (values: Record<string, string>) => {
   const data = new FormData(); Object.entries(values).forEach(([key, value]) => data.set(key, value)); return data;
 };
 const quote = (status = "SENT") => ({
   id: "quote", businessId: "business", status, revision: 1, customerId: null, order: null,
+  rootQuoteId: null, previousVersionId: null, versionNumber: 1, supersededAt: null, adjustmentReason: null,
   validUntil: null, contactName: "Client", contactEmail: "client@example.com", contactPhone: "525512345678", internalNotes: null,
   business: { timezone: "America/Mexico_City" }, items: [{ id: "item", productId: "product", description: "Product", quantity: 2, unitPrice: new Prisma.Decimal("10.25") }],
 });
@@ -43,6 +44,7 @@ beforeEach(() => {
   mocks.tx.$queryRaw.mockResolvedValue([{ id: "business" }]);
   mocks.tx.quote.findFirst.mockResolvedValue(quote());
   mocks.tx.quote.update.mockResolvedValue({});
+  mocks.tx.order.findFirst.mockResolvedValue(null);
   mocks.tx.customer.findMany.mockResolvedValue([]);
   mocks.tx.customer.create.mockResolvedValue({ id: "customer" });
   mocks.tx.product.findFirst.mockResolvedValue({ id: "product", name: "Product", suggestedPrice: new Prisma.Decimal(10), images: [] });
@@ -52,7 +54,7 @@ beforeEach(() => {
 
 describe("prospect-first quotation acceptance", () => {
   it("does not create or even search for a customer while preparing a request", async () => {
-    mocks.tx.quoteRequest.findFirst.mockResolvedValue({ id: "request", status: "NEW", name: "Client", email: " CLIENT@Example.com ", phone: "+52 55 1234 5678", quantity: 2, message: "Original request", product: { id: "product", name: "Product", suggestedPrice: 10, images: [] } });
+    mocks.tx.quoteRequest.findFirst.mockResolvedValue({ id: "request", status: "NEW", name: "Client", email: " CLIENT@Example.com ", phone: "+52 55 1234 5678", message: "Original request", items: [{ quantity: 2, message: null, product: { id: "product", name: "Product", suggestedPrice: 10, images: [] } }] });
     expect(await convertQuoteRequest(form({ requestId: "request" }))).toBe("quote");
     expect(mocks.tx.customer.create).not.toHaveBeenCalled();
     expect(mocks.tx.customer.findMany).not.toHaveBeenCalled();
@@ -63,6 +65,25 @@ describe("prospect-first quotation acceptance", () => {
   it("returns the same quote on request conversion retries", async () => {
     mocks.tx.quoteRequest.findFirst.mockResolvedValue({ status: "CONVERTED", quote: { id: "existing" } });
     expect(await convertQuoteRequest(form({ requestId: "request" }))).toBe("existing");
+    expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+  it("converts every requested product and preserves per-product instructions", async () => {
+    mocks.tx.quoteRequest.findFirst.mockResolvedValue({ id: "request", status: "NEW", name: "Client", phone: "5512345678", message: "Deliver together", items: [
+      { quantity: 2, message: "Blue", product: { id: "first", name: "First", suggestedPrice: 10, images: [{ storagePath: "image.jpg", publicUrl: "https://example.com/image.jpg" }] } },
+      { quantity: 5, message: "With a name", product: { id: "second", name: "Second", suggestedPrice: 20, images: [] } },
+    ] });
+    await convertQuoteRequest(form({ requestId: "request" }));
+    const data = mocks.tx.quote.create.mock.calls[0][0].data;
+    expect(data.items.create).toEqual([
+      expect.objectContaining({ productId: "first", quantity: 2, unitPrice: 10, imagePath: "image.jpg" }),
+      expect.objectContaining({ productId: "second", quantity: 5, unitPrice: 20 }),
+    ]);
+    expect(data.originalMessage).toBe("Deliver together\n\nFirst (2 unidades): Blue\n\nSecond (5 unidades): With a name");
+    expect(mocks.tx.quoteRequest.update).toHaveBeenCalledWith({ where: { id: "request" }, data: { status: "CONVERTED" } });
+  });
+  it("does not convert an empty request", async () => {
+    mocks.tx.quoteRequest.findFirst.mockResolvedValue({ status: "NEW", items: [] });
+    await expect(convertQuoteRequest(form({ requestId: "request" }))).rejects.toThrow("no tiene productos");
     expect(mocks.tx.quote.create).not.toHaveBeenCalled();
   });
   it("creates and links a new customer inside the acceptance transaction", async () => {
@@ -224,3 +245,125 @@ describe("draft editing and immutable issuance", () => {
 });
 
 function editFormWithIntent() { const data = editForm(); data.set("intent", "save"); return data; }
+
+describe("commercial quotation versions", () => {
+  const newDraft = () => ({ ...quote("DRAFT"), id: "new", versionNumber: 2, rootQuoteId: "quote", previousVersionId: "quote", adjustmentReason: "Negotiated finish", issuedAt: null });
+  it.each(["SENT", "ACCEPTED"])("recotizes a %s proposal without inheriting acceptance or issued documents", async status => {
+    mocks.tx.quote.findFirst.mockResolvedValue({ ...quote(status), customerId: "customer", issuedAt: new Date(), notes: "Public", internalNotes: "Private", requestId: "request", issuedPdf: Buffer.from("original") });
+    await requote(form({ quoteId: "quote" }));
+    const data = mocks.tx.quote.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ rootQuoteId: "quote", previousVersionId: "quote", versionNumber: 2, status: "DRAFT", customerId: "customer", notes: "Public", items: { create: [expect.objectContaining({ quantity: 2, unitPrice: new Prisma.Decimal("10.25") })] } });
+    for (const field of ["issuedPdf", "issuedAt", "validUntil", "internalNotes", "requestId", "supersededAt"]) expect(data[field]).toBeUndefined();
+    expect(mocks.tx.quote.update.mock.calls[0][0].data.supersededAt).toBeUndefined();
+  });
+  it("allows replacing a definitive PDF even before marking it sent", async () => {
+    mocks.tx.quote.findFirst.mockResolvedValue({ ...quote("DRAFT"), issuedAt: new Date() });
+    await requote(form({ quoteId: "quote" }));
+    expect(mocks.tx.quote.create).toHaveBeenCalledOnce();
+  });
+  it.each(["DRAFT", "REJECTED", "EXPIRED"])("rejects an unissued or closed %s source", async status => {
+    mocks.tx.quote.findFirst.mockResolvedValue(quote(status));
+    await expect(requote(form({ quoteId: "quote" }))).rejects.toThrow("Solo puedes recotizar");
+    expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+  it("returns the existing successor on retries rather than creating a fork", async () => {
+    mocks.tx.quote.findFirst.mockResolvedValue({ ...quote(), nextVersion: { id: "existing" } });
+    expect(await requote(form({ quoteId: "quote" }))).toBe("existing");
+    expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+  it("serializes simultaneous recotization requests into a single successor", async () => {
+    let nextVersion: { id: string } | null = null;
+    mocks.tx.quote.findFirst.mockImplementation(async () => ({ ...quote("ACCEPTED"), nextVersion }));
+    mocks.tx.quote.create.mockImplementation(async () => { nextVersion = { id: "new" }; return nextVersion; });
+    expect(await Promise.all([requote(form({ quoteId: "quote" })), requote(form({ quoteId: "quote" }))])).toEqual(["new", "new"]);
+    expect(mocks.tx.quote.create).toHaveBeenCalledOnce();
+  });
+  it("keeps the same family and increments the commercial version, not the edit revision", async () => {
+    mocks.tx.quote.findFirst.mockResolvedValue({ ...newDraft(), status: "SENT", revision: 14 });
+    await requote(form({ quoteId: "new" }));
+    expect(mocks.tx.quote.create.mock.calls[0][0].data).toMatchObject({ rootQuoteId: "quote", previousVersionId: "new", versionNumber: 3 });
+  });
+  it("requires a public adjustment reason before issuing a recotization", async () => {
+    mocks.detail.mockResolvedValue({ ...newDraft(), adjustmentReason: " " });
+    await expect(issueQuotePdf(form({ quoteId: "new", revision: "1" }))).rejects.toThrow("motivo del ajuste");
+    expect(mocks.render).not.toHaveBeenCalled();
+  });
+  it("saves the public adjustment reason without replacing the issued predecessor", async () => {
+    mocks.tx.quote.findFirst.mockResolvedValue(newDraft());
+    const data = editForm(); data.set("adjustmentReason", "  New agreed finish  ");
+    await saveQuote(data);
+    expect(mocks.tx.quote.update).toHaveBeenCalledExactlyOnceWith({ where: { id: "new" }, data: expect.objectContaining({ adjustmentReason: "New agreed finish", notes: "Public observation" }) });
+  });
+  it("rejects unknown or cross-business sources and unauthenticated recotizations", async () => {
+    mocks.tx.quote.findFirst.mockResolvedValue(null);
+    await expect(requote(form({ quoteId: "foreign" }))).rejects.toThrow("no encontrada");
+    expect(mocks.tx.quote.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { id: "foreign", businessId: "business" } }));
+    mocks.auth.mockRejectedValue(new Error("Unauthorized"));
+    await expect(requote(form({ quoteId: "quote" }))).rejects.toThrow("Unauthorized");
+    expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+  it.each(["issue", "send"])("replaces the prior version atomically on %s without changing its archived PDF", async intent => {
+    const draft = newDraft();
+    mocks.detail.mockResolvedValue(draft);
+    mocks.tx.quote.findFirst.mockImplementation(async ({ where }) => where.id === "new" ? draft : quote("ACCEPTED"));
+    if (intent === "issue") await issueQuotePdf(form({ quoteId: "new", revision: "1" }));
+    else await updateQuoteStatus(form({ quoteId: "new", status: "SENT", revision: "1" }));
+    const old = mocks.tx.quote.update.mock.calls.find(([args]) => args.where.id === "quote")![0].data;
+    const next = mocks.tx.quote.update.mock.calls.find(([args]) => args.where.id === "new")![0].data;
+    expect(old.supersededAt).toBeInstanceOf(Date);
+    expect(old.issuedPdf).toBeUndefined();
+    expect(old.status).toBeUndefined();
+    expect(next.issuedPdf).toBeInstanceOf(Uint8Array);
+    expect(next.status).not.toBe("ACCEPTED");
+  });
+  it("blocks stale acceptances, sharing-state changes and orders on replaced versions", async () => {
+    mocks.tx.quote.findFirst.mockResolvedValue({ ...quote(), supersededAt: new Date() });
+    await expect(updateQuoteStatus(statusForm())).rejects.toThrow("reemplazada");
+    await expect(convertQuoteToOrder(form({ quoteId: "quote" }))).rejects.toThrow("reemplazada");
+    await expect(requote(form({ quoteId: "quote" }))).rejects.toThrow("reemplazada");
+    expect(mocks.tx.order.create).not.toHaveBeenCalled();
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
+  });
+  it("blocks all commercial operations when any version already has an order", async () => {
+    mocks.tx.order.findFirst.mockResolvedValue({ id: "existing-order" });
+    mocks.tx.quote.findFirst.mockResolvedValue(newDraft());
+    await expect(requote(form({ quoteId: "new" }))).rejects.toThrow("pedido");
+    await expect(saveQuote(editForm())).rejects.toThrow("pedido");
+    mocks.detail.mockResolvedValue(newDraft());
+    await expect(issueQuotePdf(form({ quoteId: "new", revision: "1" }))).rejects.toThrow("pedido");
+    await expect(convertQuoteToOrder(form({ quoteId: "new" }))).rejects.toThrow("pedido");
+    expect(mocks.tx.quote.update).not.toHaveBeenCalled();
+    expect(mocks.tx.order.create).not.toHaveBeenCalled();
+    expect(mocks.tx.order.findFirst).toHaveBeenCalledWith({ where: { businessId: "business", quote: { OR: [{ id: "quote" }, { rootQuoteId: "quote" }] } }, select: { id: true } });
+  });
+  it("closes an unissued successor if the previously accepted version becomes an order", async () => {
+    mocks.tx.quote.findFirst.mockResolvedValue({ ...quote("ACCEPTED"), nextVersion: { id: "new", issuedAt: null } });
+    await convertQuoteToOrder(form({ quoteId: "quote" }));
+    expect(mocks.tx.quote.update).toHaveBeenCalledWith({ where: { id: "new" }, data: expect.objectContaining({ status: "EXPIRED" }) });
+  });
+  it("prevents issuing a concurrently prepared PDF after the prior version becomes an order", async () => {
+    const draft = newDraft();
+    const original = { ...quote("ACCEPTED"), nextVersion: { id: "new", issuedAt: null } };
+    let hasOrder = false;
+    mocks.detail.mockResolvedValue(draft);
+    mocks.tx.quote.findFirst.mockImplementation(async ({ where }) => where.id === "new" ? draft : original);
+    mocks.tx.order.findFirst.mockImplementation(async () => hasOrder ? { id: "order" } : null);
+    mocks.tx.order.create.mockImplementation(async () => { hasOrder = true; return { id: "order" }; });
+    mocks.tx.quote.update.mockImplementation(async ({ where, data }) => { if (where.id === "new" && data.status) draft.status = data.status; });
+    const results = await Promise.allSettled([convertQuoteToOrder(form({ quoteId: "quote" })), issueQuotePdf(form({ quoteId: "new", revision: "1" }))]);
+    expect(results[0].status).toBe("fulfilled");
+    expect(results[1].status).toBe("rejected");
+    expect(draft.status).toBe("EXPIRED");
+    expect(mocks.tx.quote.update.mock.calls.some(([args]) => args.data.issuedPdf)).toBe(false);
+    expect(mocks.tx.order.create).toHaveBeenCalledOnce();
+  });
+  it("does not replace a version if PDF rendering fails or its predecessor is already superseded", async () => {
+    mocks.detail.mockResolvedValue(newDraft());
+    mocks.render.mockRejectedValueOnce(new Error("Image failure"));
+    await expect(issueQuotePdf(form({ quoteId: "new", revision: "1" }))).rejects.toThrow("Image failure");
+    expect(mocks.tx.quote.update).not.toHaveBeenCalled();
+    mocks.tx.quote.findFirst.mockResolvedValueOnce(newDraft()).mockResolvedValueOnce({ ...quote(), supersededAt: new Date() });
+    await expect(issueQuotePdf(form({ quoteId: "new", revision: "1" }))).rejects.toThrow("versión anterior cambió");
+    expect(mocks.tx.quote.update).not.toHaveBeenCalled();
+  });
+});

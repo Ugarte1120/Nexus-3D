@@ -7,6 +7,7 @@ export type QuotePdfData = {
   id: string; businessName: string; currency: string; date: string; validUntil: string | null; validityLegend: string | null;
   name: string; email: string | null; phone: string | null; notes: string | null;
   deliveryTerms: string | null; paymentTerms: string | null; draft: boolean;
+  versionNumber?: number; adjustmentReason?: string | null;
   items: { id: string; description: string; quantity: number; unitPrice: string; image: Buffer | null }[];
 };
 
@@ -49,7 +50,7 @@ export function QuotePdfDocument({ data, logo }: { data: QuotePdfData; logo: Buf
       <View style={styles.header} fixed>
         {/* eslint-disable-next-line jsx-a11y/alt-text */}
         <Image src={{ data: logo, format: "png" }} style={styles.logo} />
-        <View style={styles.headerText}><Text style={styles.title}>COTIZACIÓN</Text><Text>COT-{shortId(data.id)}</Text>{data.draft && <Text>BORRADOR · NO EMITIDA</Text>}</View>
+        <View style={styles.headerText}><Text style={styles.title}>COTIZACIÓN</Text><Text>COT-{shortId(data.id)} · Versión {data.versionNumber ?? 1}</Text>{data.draft && <Text>BORRADOR · NO EMITIDA</Text>}</View>
       </View>
       <View style={styles.meta} wrap={false}>
         <View style={styles.client}><Text style={styles.kicker}>PREPARADA PARA</Text><Text style={styles.name}>{data.name}</Text>{data.email && <Text>{data.email}</Text>}{data.phone && <Text>{data.phone}</Text>}</View>
@@ -68,7 +69,7 @@ export function QuotePdfDocument({ data, logo }: { data: QuotePdfData; logo: Buf
       <View style={styles.total} wrap={false}><Text>TOTAL · {data.currency}</Text><Text style={styles.totalValue}>{money(quoteTotal(data.items))}</Text></View>
       {data.validityLegend && <Text style={styles.validity} wrap={false}>{data.validityLegend}</Text>}
       {[
-        ["OBSERVACIONES", data.notes], ["TIEMPO DE ENTREGA", data.deliveryTerms], ["CONDICIONES DE PAGO", data.paymentTerms],
+        ["MOTIVO DEL AJUSTE", data.adjustmentReason], ["COMENTARIOS PARA EL CLIENTE", data.notes], ["TIEMPO DE ENTREGA", data.deliveryTerms], ["CONDICIONES DE PAGO", data.paymentTerms],
       ].map(([title, text]) => text ? <View style={styles.terms} key={title}><Text style={styles.kicker} minPresenceAhead={30}>{title}</Text><Text style={styles.paragraph}>{text}</Text></View> : null)}
       <View style={styles.footer} fixed>
         <Text style={styles.footerBrand}>{data.businessName}</Text>

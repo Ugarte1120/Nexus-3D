@@ -124,6 +124,7 @@ model Business {
   printers                 Printer[]
   materials                Material[]
   products                 Product[]
+  productCategories        ProductCategory[]
   customers                Customer[]
   quotes                   Quote[]
   orders                   Order[]
@@ -216,13 +217,30 @@ model InventoryMovement {
   @@map("inventory_movements")
 }
 
+model ProductCategory {
+  id         String   @id @default(uuid()) @db.Uuid
+  businessId String   @db.Uuid
+  name       String   @db.VarChar(80)
+  nameKey    String   @db.VarChar(80)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(3)
+  business   Business @relation(fields: [businessId], references: [id], onDelete: Cascade)
+  products   Product[]
+
+  @@unique([businessId, name])
+  @@unique([businessId, nameKey])
+  @@map("product_categories")
+}
+
 model Product {
   id                      String            @id @default(uuid()) @db.Uuid
   businessId              String            @db.Uuid
   printerId               String?           @db.Uuid
   name                    String            @db.VarChar(140)
   slug                    String            @db.VarChar(180)
-  category                String            @default("General") @db.VarChar(80)
+  category                String            @db.VarChar(80)
+  categoryEntry           ProductCategory   @relation(fields: [businessId, category], references: [businessId, name], onDelete: Restrict, onUpdate: Cascade)
   description             String?
   publicDescription       String?
   machineMinutes          Int               @default(0)
@@ -243,7 +261,7 @@ model Product {
   quoteItems              QuoteItem[]
   orderItems              OrderItem[]
   images                  ProductImage[]
-  quoteRequests           QuoteRequest[]
+  quoteRequestItems       QuoteRequestItem[]
   imageUploads            ProductImageUpload[]
 
   @@unique([businessId, slug])
@@ -335,6 +353,15 @@ model Quote {
   deliveryTerms String?
   paymentTerms String?
   revision    Int        @default(1)
+  versionNumber Int     @default(1)
+  rootQuoteId String?   @db.Uuid
+  previousVersionId String? @unique @db.Uuid
+  adjustmentReason String? @db.VarChar(3000)
+  supersededAt DateTime? @db.Timestamptz(3)
+  rootQuote Quote? @relation("QuoteFamily", fields: [rootQuoteId], references: [id], onDelete: Restrict)
+  versions Quote[] @relation("QuoteFamily")
+  previousVersion Quote? @relation("QuoteVersions", fields: [previousVersionId], references: [id], onDelete: Restrict)
+  nextVersion Quote? @relation("QuoteVersions")
   issuedPdf   Bytes?
   issuedAt    DateTime?  @db.Timestamptz(3)
   createdAt  DateTime    @default(now()) @db.Timestamptz(3)
@@ -349,6 +376,7 @@ model Quote {
 
   @@index([businessId, status, createdAt])
   @@index([customerId])
+  @@unique([rootQuoteId, versionNumber])
   @@map("quotes")
 }
 
@@ -483,22 +511,34 @@ model Expense {
 model QuoteRequest {
   id         String             @id @default(uuid()) @db.Uuid
   businessId String             @db.Uuid
-  productId  String             @db.Uuid
   status     QuoteRequestStatus @default(NEW)
   name       String             @db.VarChar(140)
   email      String?            @db.VarChar(200)
   phone      String?            @db.VarChar(40)
-  quantity   Int                @default(1)
   message    String?
   createdAt  DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime           @updatedAt @db.Timestamptz(3)
   business   Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
-  product    Product            @relation(fields: [productId], references: [id], onDelete: Cascade)
+  items      QuoteRequestItem[]
   quote      Quote?
 
   @@index([businessId, status, createdAt])
-  @@index([productId])
   @@map("quote_requests")
+}
+
+model QuoteRequestItem {
+  id        String       @id @default(uuid()) @db.Uuid
+  requestId String       @db.Uuid
+  productId String       @db.Uuid
+  quantity  Int          @default(1)
+  message   String?      @db.VarChar(2000)
+  position  Int          @default(0)
+  request   QuoteRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+  product   Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@unique([requestId, productId])
+  @@index([productId])
+  @@map("quote_request_items")
 }
 
 model RequestRateLimit {

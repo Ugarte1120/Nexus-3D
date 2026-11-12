@@ -33,7 +33,7 @@ export default async function PublicProductsPage() {
         price: formatMoney(product.suggestedPrice.toString(), business?.currencyCode ?? "MXN"),
         image: product.images[0] ? { url: product.images[0].publicUrl, alt: product.images[0].altText ?? product.name } : null,
       }))} />
-      <section className="mt-12 rounded-3xl border border-line bg-surface p-6 sm:p-8"><p className="section-kicker">A tu medida</p><h2 className="mt-2 text-xl font-semibold">Tu idea, tu acabado, tu pieza.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-muted">Elige un producto y cuéntanos cómo lo imaginas. Revisaremos cantidad, material y personalización antes de confirmar el precio. Solicitar una cotización no te compromete a comprar.</p></section>
+      <section className="mt-12 rounded-3xl border border-line bg-surface p-6 sm:p-8"><p className="section-kicker">A tu medida</p><h2 className="mt-2 text-xl font-semibold">Tu idea, tu acabado, tu pieza.</h2><p className="mt-3 max-w-2xl text-sm leading-6 text-muted">Cotiza un producto directamente o reúne varios en tu lista de cotización. Revisaremos cantidades, material y personalización antes de confirmar el precio. Solicitar una cotización no te compromete a comprar.</p></section>
     </div>
     <footer className="border-t border-line px-4 py-6 text-center text-xs text-muted">© Nexus 3D · Ideas que toman forma</footer>
   </main>;

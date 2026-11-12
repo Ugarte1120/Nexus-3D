@@ -58,6 +58,7 @@ type ProductFormProps = {
   initialValues?: ProductFormInitialValues;
   materials: MaterialOption[];
   printers: PrinterOption[];
+  categories: Array<{ name: string; isActive: boolean }>;
   existingImageCount?: number;
 };
 
@@ -90,7 +91,7 @@ function FieldLabel({
   );
 }
 
-export function ProductForm({ business, initialValues, materials, printers, existingImageCount = 0 }: ProductFormProps) {
+export function ProductForm({ business, initialValues, materials, printers, categories, existingImageCount = 0 }: ProductFormProps) {
   const router = useRouter();
   const hasProductionInputs = materials.length > 0 && printers.length > 0;
   const defaults = initialValues ?? {
@@ -209,7 +210,7 @@ export function ProductForm({ business, initialValues, materials, printers, exis
         <div className="border-b border-line px-6 py-5"><p className="section-kicker">Paso 1</p><h2 className="section-title">Información que verá el cliente</h2></div>
         <div className="grid gap-5 px-6 py-6 md:grid-cols-2">
           <label><FieldLabel help="Un nombre corto y reconocible para el catálogo.">Nombre del producto</FieldLabel><input name="name" required maxLength={140} value={information.name} onChange={event => setInformation(current => ({ ...current, name: event.target.value }))} className={fieldClass} /></label>
-          <label><FieldLabel help="Ayuda a los clientes a filtrar productos similares.">Categoría</FieldLabel><input name="category" required maxLength={80} value={information.category} onChange={event => setInformation(current => ({ ...current, category: event.target.value }))} placeholder="Ej. Decoración, refacciones, figuras" className={fieldClass} /></label>
+          <label><FieldLabel help="Selecciona una categoría del catálogo del negocio.">Categoría</FieldLabel><select name="category" required value={information.category} onChange={event => setInformation(current => ({ ...current, category: event.target.value }))} className={fieldClass}><option value="">Selecciona una categoría</option>{categories.filter(category => category.isActive || category.name === defaults.category).map(category => <option key={category.name} value={category.name}>{category.name}{category.isActive ? "" : " (inactiva)"}</option>)}</select></label>
           <label className="md:col-span-2"><FieldLabel help="Texto comercial visible en la ficha pública. Explica tamaño, uso, acabado y opciones de personalización.">Descripción pública</FieldLabel><textarea name="publicDescription" maxLength={3000} value={information.publicDescription} onChange={event => setInformation(current => ({ ...current, publicDescription: event.target.value }))} className={textAreaClass} /></label>
           <details className="rounded-xl border border-line p-4 md:col-span-2"><summary className="cursor-pointer text-sm font-semibold text-brand-800">Notas internas (opcional)</summary><label className="mt-3 block"><FieldLabel help="Los clientes no verán este contenido.">Indicaciones de fabricación</FieldLabel><textarea name="description" maxLength={1000} value={information.description} onChange={event => setInformation(current => ({ ...current, description: event.target.value }))} className={textAreaClass} /></label></details>
           <div className="md:col-span-2">

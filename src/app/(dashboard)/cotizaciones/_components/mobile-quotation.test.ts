@@ -15,6 +15,7 @@ const quote: QuoteEditorData = {
   contactName: "Cliente de prueba", contactEmail: "cliente@example.com", contactPhone: "525512345678", validUntil: "",
   notes: "Acabado mate", internalNotes: "Solo equipo", deliveryTerms: "5 días", paymentTerms: "50% anticipo",
   customerId: null, customerName: null, orderId: null, issued: false,
+  versionNumber: 1, adjustmentReason: "", previousVersionId: null, supersededAt: null, familyHasOrder: false, nextVersionId: null,
   items: [{ id: "item", description: "Producto personalizado", quantity: 2, unitPrice: "100", imageUrl: null }],
 };
 const workspace = (overrides: Partial<QuoteEditorData> = {}) => renderToStaticMarkup(createElement(QuoteWorkspace, { quote: { ...quote, ...overrides }, customers: [] }));
@@ -96,5 +97,23 @@ describe("mobile quotation presentation", () => {
       expect(html.match(/<dialog[^>]*>/)?.[0]).not.toMatch(/\sopen(?:=|\s|>)/);
       expect(html).toContain('aria-label="Cerrar');
     }
+  });
+  it("offers recotization after sending or acceptance, but not after replacement or order creation", () => {
+    for (const status of ["SENT", "ACCEPTED"] as const) expect(workspace({ status, issued: true })).toContain('value="requote"');
+    expect(workspace({ status: "SENT", issued: true, supersededAt: "2026-11-12", nextVersionId: "next" })).not.toContain('value="requote"');
+    const closed = workspace({ status: "ACCEPTED", issued: true, familyHasOrder: true });
+    expect(closed).not.toContain('value="requote"');
+    expect(closed).not.toContain('value="order"');
+  });
+  it("exposes public adjustment reasons and preserves archived PDF access on replaced versions", () => {
+    const draft = workspace({ versionNumber: 2, previousVersionId: "previous" });
+    expect(draft).toContain('name="adjustmentReason"');
+    expect(draft).toContain("Motivo del ajuste (visible para el cliente)");
+    const old = workspace({ status: "SENT", issued: true, supersededAt: "2026-11-12", nextVersionId: "next" });
+    expect(old).toContain("Reemplazada");
+    expect(old).toContain('href="/cotizaciones/next"');
+    expect(old).not.toContain("Aceptada por cliente");
+    expect(old).not.toContain("Enviar cotización");
+    expect(old).toContain("Documento original conservado.");
   });
 });
