@@ -22,7 +22,7 @@ describe("operations inbox", () => {
     expect(filterOperations(rows, closed, "closed", "PED-123", "")).toHaveLength(0);
   });
   it("renders quotation-style tabs, search, counts and two-column cards", () => {
-    const html = renderToStaticMarkup(createElement(OperationsInbox, { rows, closedStatuses: closed, labels: { PRINTING: "Imprimiendo", COMPLETED: "Completado", CANCELLED: "Cancelado" }, emptyMessage: "No jobs" }));
+    const html = renderToStaticMarkup(createElement(OperationsInbox, { storageKey: "production-test", rows, closedStatuses: closed, labels: { PRINTING: "Imprimiendo", COMPLETED: "Completado", CANCELLED: "Cancelado" }, emptyMessage: "No jobs" }));
     expect(html).toContain("En curso · 1"); expect(html).toContain("Finalizados · 2");
     expect(html).toContain("lg:grid-cols-2"); expect(html).toContain("Active job");
     expect(html).not.toContain("auto-rows-fr");
@@ -31,7 +31,7 @@ describe("operations inbox", () => {
     expect(html).not.toContain("Completed job");
   });
   it("limits the initial results and offers showing more", () => {
-    const html = renderToStaticMarkup(createElement(OperationsInbox, { rows: Array.from({ length: 13 }, (_, index) => ({ id: String(index), status: "PRINTING", search: "", content: `Item ${index}` })), closedStatuses: closed, labels: {}, emptyMessage: "No jobs" }));
+    const html = renderToStaticMarkup(createElement(OperationsInbox, { storageKey: "production-test", rows: Array.from({ length: 13 }, (_, index) => ({ id: String(index), status: "PRINTING", search: "", content: `Item ${index}` })), closedStatuses: closed, labels: {}, emptyMessage: "No jobs" }));
     expect(html).toContain("12 de 13 resultados"); expect(html).toContain("Mostrar más · 1 restantes"); expect(html).not.toContain("Item 12");
   });
 });

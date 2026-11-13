@@ -13,6 +13,8 @@ const getCachedPrimaryBusiness = unstable_cache(
       select: {
         id: true,
         currencyCode: true,
+        locale: true,
+        timezone: true,
         electricityRate: true,
         laborHourlyCost: true,
         defaultMarginBasisPoints: true,

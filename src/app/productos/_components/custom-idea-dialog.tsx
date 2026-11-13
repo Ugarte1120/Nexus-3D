@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { CheckCircle2, ImagePlus, Lightbulb, Trash2, X } from "lucide-react";
+import { ImagePlus, Lightbulb, Trash2, X } from "lucide-react";
+import { RequestConfirmation } from "./request-confirmation";
 import { validateIdeaImages } from "@/domain/quotes/custom-idea";
 import { submitCustomIdea } from "../idea-actions";
 import type { QuoteRequestFormState } from "../actions";
@@ -69,7 +70,7 @@ export function CustomIdeaDialog({ onClose }: { onClose: () => void }) {
   }} onCancel={event => { if (pending) event.preventDefault(); }} onClick={event => { if (event.target === event.currentTarget && !pending) event.currentTarget.close(); }} className="fixed inset-0 top-[var(--idea-top,0px)] m-0 h-[var(--idea-height,100dvh)] max-h-[var(--idea-height,100dvh)] w-full max-w-none overflow-y-auto overscroll-contain border-0 bg-surface p-0 text-ink backdrop:bg-black/60 sm:top-[calc(var(--idea-top,0px)+var(--idea-height,100dvh)/2)] sm:bottom-auto sm:mx-auto sm:-translate-y-1/2 sm:h-auto sm:max-h-[min(90dvh,var(--idea-height,90dvh))] sm:max-w-xl sm:rounded-3xl sm:border sm:border-line">
     <header className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-line bg-surface px-4 py-2 sm:px-6"><div className="flex items-center gap-2"><Lightbulb aria-hidden="true" className="size-5 text-brand-800" /><h2 id={heading} className="text-lg font-semibold">Comparte tu idea</h2></div><button type="button" disabled={pending} onClick={() => dialog.current?.close()} aria-label="Cerrar formulario de idea" className="grid size-11 shrink-0 place-items-center rounded-full hover:bg-brand-50 disabled:opacity-40"><X aria-hidden="true" className="size-5" /></button></header>
     <div className="px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6"><p id={hint} className="mb-3 text-sm leading-5 text-muted">Cuéntanos tu idea y te contactaremos para cotizarla, sin compromiso.</p>
-      {sent ? <section role="status" className="py-6 text-center"><CheckCircle2 aria-hidden="true" className="mx-auto size-12 text-brand-700" /><h3 className="mt-4 text-xl font-semibold">¡Recibimos tu idea!</h3><p className="mt-3 text-sm leading-6 text-muted">{state.message}</p><button type="button" onClick={() => dialog.current?.close()} className="mt-6 min-h-12 rounded-xl bg-brand-950 px-6 font-semibold text-white">Volver al catálogo</button></section> : <form action={action} onInvalidCapture={event => { const details = (event.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
+      {sent ? <RequestConfirmation idea requestId={state.requestId} phone={values.phone} items={[{ name: "Idea personalizada", quantity: Number(values.quantity), message: values.message }]} referenceCount={files.length}><button type="button" onClick={() => dialog.current?.close()} className="mt-6 min-h-12 rounded-xl bg-brand-950 px-6 font-semibold text-white">Cerrar confirmación</button></RequestConfirmation> : <form action={action} onInvalidCapture={event => { const details = (event.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
         <fieldset disabled={pending} className="min-w-0 space-y-3">
           <div className="absolute -left-[9999px]" aria-hidden="true"><label>Sitio web<input name="website" tabIndex={-1} autoComplete="off" /></label></div>
           <label className="block text-sm font-semibold">Describe tu idea<textarea name="message" required maxLength={2000} rows={3} value={values.message} onChange={event => update("message", event.target.value)} placeholder="Cuéntanos sobre su uso, tamaño, colores, nombres o logotipos." className={field} /></label>

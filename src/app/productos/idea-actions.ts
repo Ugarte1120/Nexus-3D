@@ -41,7 +41,7 @@ export async function submitCustomIdea(_previous: QuoteRequestFormState, data: F
     });
     persisted = true;
     revalidatePath("/cotizaciones");
-    return { status: "success", message: "Recibimos tu idea. Te contactaremos para revisar las referencias y preparar tu cotización." };
+    return { status: "success", requestId: idea.id, message: "Recibimos tu idea. Te contactaremos para revisar las referencias y preparar tu cotización." };
   } catch (error) {
     if (!persisted && uploaded.length) {
       try {

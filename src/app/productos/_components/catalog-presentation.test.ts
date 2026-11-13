@@ -8,6 +8,7 @@ import { ProductInquiry } from "./product-inquiry";
 import { CatalogBackLink } from "./catalog-back-link";
 import { ListItemEditor } from "./quote-list";
 import { CustomIdeaDialog } from "./custom-idea-dialog";
+import QuoteListPage from "../lista/page";
 
 vi.mock("../actions", () => ({ submitQuoteRequest: vi.fn() }));
 vi.mock("../idea-actions", () => ({ submitCustomIdea: vi.fn() }));
@@ -29,12 +30,26 @@ describe("customer catalog presentation", () => {
     expect(html).toContain("Mi lista");
   });
 
-  it("provides an icon-only accessible catalog back link for view titles", () => {
+  it("provides an icon-only accessible catalog back link", () => {
     const html = renderToStaticMarkup(createElement(CatalogBackLink));
     expect(html).toContain('aria-label="Volver al catálogo"');
     expect(html).toContain('href="/productos"');
     expect(html).toContain("lucide-arrow-left");
     expect(html).not.toContain(">Volver al catálogo<");
+  });
+  it("places the product detail back link before the logo in the public header", () => {
+    const html = renderToStaticMarkup(createElement(CatalogHeader, { showBack: true }));
+    expect(html.match(/aria-label="Volver al catálogo"/g)).toHaveLength(1);
+    expect(html.indexOf('aria-label="Volver al catálogo"')).toBeLessThan(html.indexOf('aria-label="Nexus 3D · Ir al catálogo"'));
+    expect(html).toContain("size-11");
+    expect(html).toContain('href="/productos/lista"');
+    expect(html).toContain('aria-label="Activar modo oscuro"');
+  });
+  it("places the quote list back only in its header, before the logo", () => {
+    const html = renderToStaticMarkup(createElement(QuoteListPage));
+    expect(html.match(/aria-label="Volver al catálogo"/g)).toHaveLength(1);
+    expect(html.indexOf('aria-label="Volver al catálogo"')).toBeLessThan(html.indexOf('aria-label="Nexus 3D · Ir al catálogo"'));
+    expect(html.slice(html.indexOf("</header>") + 9)).not.toContain('aria-label="Volver al catálogo"');
   });
 
   it("uses an accessible borderless appearance icon on mobile and desktop", () => {

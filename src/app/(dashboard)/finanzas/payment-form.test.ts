@@ -25,7 +25,8 @@ vi.mock("react", async original => ({
 }));
 import { PaymentForm } from "./payment-form";
 
-const render = (orders = [{ id: "order", label: "PED-01 · Saldo $100" }]) => renderToStaticMarkup(createElement(PaymentForm, { orders, currency: "ARS", initialRequestId: "request" }));
+const orders = [{ id: "order", label: "PED-01", balance: "100.00", balanceLabel: "$100" }];
+const render = (options = orders, initialOrderId?: string) => renderToStaticMarkup(createElement(PaymentForm, { orders: options, currency: "ARS", initialRequestId: "request", initialOrderId }));
 beforeEach(() => {
   mocks.submit.mockReset(); mocks.pending = false; mocks.state = {};
   mocks.values = ["order", "120", "Anticipo", "request"];
@@ -58,5 +59,28 @@ describe("payment form", () => {
   });
   it("disables submission when there are no eligible orders", () => {
     expect(render([])).toMatch(/<button\b[^>]*disabled=""/);
+  });
+  it("shows the selected balance and limits the amount as guidance", () => {
+    const html = render();
+    expect(html).toContain("Saldo pendiente: $100");
+    expect(html).toContain('max="100.00"');
+  });
+  it("preselects the contextual order and preserves it after success", async () => {
+    mocks.values = [];
+    const html = render(orders, "order");
+    expect(html).toContain('<option value="order" selected=""');
+    mocks.submit.mockResolvedValue({ status: "success" });
+    await mocks.action!({}, new FormData());
+    expect(mocks.setters[0]).toHaveBeenCalledWith("order");
+  });
+  it("disables collection for a settled order and explains why", () => {
+    expect(render([{ ...orders[0], balance: "0.00", balanceLabel: "$0" }])).toMatch(/<button\b[^>]*disabled=""/);
+    expect(render([])).toContain("No hay pedidos con saldo pendiente");
+  });
+  it("keeps actionable errors visible next to the form", () => {
+    mocks.state = { status: "error", message: "El cobro supera el saldo pendiente." };
+    expect(render()).toContain('role="alert"');
+    mocks.index = 0;
+    expect(render()).toContain("El cobro supera el saldo pendiente.");
   });
 });

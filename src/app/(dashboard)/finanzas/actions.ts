@@ -42,6 +42,8 @@ export async function addPayment(formData: FormData) {
     });
   });
   revalidatePath("/finanzas");
+  revalidatePath("/pedidos");
+  revalidatePath(`/pedidos/${orderId}`);
   revalidatePath("/");
 }
 

@@ -12,12 +12,14 @@ import { FormField } from "../_components/form-field";
 import { SubmitButton } from "../_components/submit-button";
 import { ProductionCard } from "../_components/operation-cards";
 import { OperationsInbox } from "../_components/operations-inbox";
+import { operationsInboxKey } from "@/domain/operations/inbox-state";
 
 export const metadata: Metadata={title:"Producción"};
 const input="h-12 w-full rounded-xl border border-line bg-surface px-3 text-base font-normal";
 
 export default async function ProductionPage({ searchParams }: { searchParams?: Promise<{ pedido?: string }> } = {}){
-  await requireAuthenticatedUser();const business=await requirePrimaryBusiness();const prisma=getPrisma();
+  const actor = await requireAuthenticatedUser();const business=await requirePrimaryBusiness();const prisma=getPrisma();
+  const inboxKey = operationsInboxKey("production", business.id, actor.sub);
   const requestedOrder = (await searchParams)?.pedido;
   const orderId = requestedOrder && /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i.test(requestedOrder) ? requestedOrder : undefined;
   const [items,printers,jobs]=await Promise.all([
@@ -34,7 +36,7 @@ export default async function ProductionPage({ searchParams }: { searchParams?: 
         <form action={createProductionJob} className="grid gap-4 md:grid-cols-3"><input type="hidden" name="requestId" value={crypto.randomUUID()}/><FormField label="Partida de pedido"><select name="orderItemId" required defaultValue={orderId && items.length === 1 ? items[0].id : ""} className={input}><option value="" disabled>Selecciona una partida</option>{items.map(i=><option key={i.id} value={i.id}>PED-{shortId(i.orderId)} · {i.description}</option>)}</select></FormField><FormField label="Impresora"><select name="printerId" required defaultValue="" className={input}><option value="" disabled>Selecciona una impresora</option>{printers.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></FormField><FormField label="Cantidad de unidades"><input name="quantity" type="number" inputMode="numeric" min="1" step="1" defaultValue="1" required className={input}/></FormField><div className="md:col-span-3"><SubmitButton disabled={!items.length||!printers.length}>Agregar a producción</SubmitButton></div></form>
       </div>
     </details>
-    <OperationsInbox labels={productionLabels} closedStatuses={closedProductionStatuses} emptyMessage="Programa el primer trabajo para comenzar el seguimiento del taller." rows={jobs.map(job => ({
+    <OperationsInbox key={inboxKey} storageKey={inboxKey} labels={productionLabels} closedStatuses={closedProductionStatuses} emptyMessage="Programa el primer trabajo para comenzar el seguimiento del taller." rows={jobs.map(job => ({
       id: job.id, status: job.status,
       search: `${job.id} JOB-${shortId(job.id)} PED-${shortId(job.orderItem.order.id)} ${job.orderItem.order.quoteId ? `COT-${shortId(job.orderItem.order.quoteId)}` : "Pedido directo"} ${job.orderItem.order.customer?.name ?? ""} ${job.orderItem.description} ${job.printer?.name ?? ""}`,
       content: <ProductionCard job={job} />,

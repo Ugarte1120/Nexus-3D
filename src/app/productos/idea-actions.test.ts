@@ -32,7 +32,7 @@ beforeEach(() => {
 
 describe("public custom idea submissions", () => {
   it("creates a pending product-free request and ignores client pricing/tenant fields", async () => {
-    expect((await submitCustomIdea({}, form())).status).toBe("success");
+    expect(await submitCustomIdea({}, form())).toMatchObject({ status: "success", requestId: "00000000-0000-4000-8000-000000000001" });
     const data = mocks.create.mock.calls[0][0].data;
     expect(data).toMatchObject({ businessId: "business", name: "Customer", phone: "5512345678", email: null, message: "Custom lamp", ideaQuantity: 3, references: { create: [] } });
     expect(data.items).toBeUndefined();

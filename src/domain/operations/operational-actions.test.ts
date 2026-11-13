@@ -85,6 +85,8 @@ describe("serialized, idempotent payments", () => {
     expect(mocks.tx.$queryRaw.mock.calls[0][0].join("")).toContain("FOR UPDATE");
     expect(mocks.tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(mocks.tx.order.findFirst.mock.invocationCallOrder[0]);
     expect(mocks.tx.payment.create).toHaveBeenCalledWith({ data: { orderId: "order", requestId, amount: "60", note: null } });
+    expect(revalidatePath).toHaveBeenCalledWith("/pedidos");
+    expect(revalidatePath).toHaveBeenCalledWith("/pedidos/order");
   });
   it("rejects a simultaneous second payment against the committed balance", async () => {
     const payments: { amount: Prisma.Decimal }[] = [];

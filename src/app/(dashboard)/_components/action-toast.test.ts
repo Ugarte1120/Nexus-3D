@@ -23,6 +23,9 @@ describe("action toast", () => {
     const html = renderToStaticMarkup(createElement(ActionToast, { feedback: { status, message: "Resultado" } }));
     expect(html).toContain(`role="${status === "error" ? "alert" : "status"}"`);
     expect(html).toContain("fixed");
+    expect(html).toContain("top-[calc(5rem+env(safe-area-inset-top))]");
+    expect(html).toContain("lg:top-6");
+    expect(html).not.toContain("bottom-");
     expect(html).toContain("Cerrar notificación");
     expect(html).toContain("Resultado");
     expect(html).toContain("text-white");

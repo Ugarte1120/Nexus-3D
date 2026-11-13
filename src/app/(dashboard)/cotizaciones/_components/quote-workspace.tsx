@@ -11,6 +11,7 @@ import { ActionForm, primaryButton, quoteInput } from "./action-form";
 import { PdfActions } from "./pdf-actions";
 import { WhatsAppActions } from "./whatsapp-actions";
 import { useUnsavedChanges } from "./use-unsaved-changes";
+import { QuoteProgress, quoteProgress } from "./quote-progress";
 
 export type QuoteEditorData = {
   id: string; status: QuoteStatus; revision: number; updatedAt: string; currency: string;
@@ -62,6 +63,10 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
   const stale = editable && quote.revision !== revision;
   const total = quoteTotal(values.items);
   const confirmationSummary = { reference: `COT-${shortId(quote.id)}`, customer: quote.contactName, total: formatMoney(total, quote.currency), quantity: values.items.reduce((sum, item) => sum + item.quantity, 0) };
+  const { next } = quoteProgress(quote);
+  const actionBlockReason = pending ? "Espera a que termine el guardado." : stale ? "La cotización cambió en otra sesión. Recarga el detalle antes de continuar." : dirty ? "Guarda los cambios de la propuesta antes de continuar." : undefined;
+  const issueBlockReason = actionBlockReason || (quote.previousVersionId && !values.adjustmentReason.trim() ? "Completa y guarda el motivo del ajuste en «Productos» antes de emitir esta versión." : undefined);
+  const sharing = quote.issued && !quote.supersededAt && (!quote.familyHasOrder || quote.orderId) ? <WhatsAppActions quoteId={quote.id} phone={quote.contactPhone} disabled={dirty || pending || stale} disabledReason={actionBlockReason} closed={quote.status === "REJECTED" || quote.status === "EXPIRED"} /> : null;
 
   useUnsavedChanges(dirty || notesDirty);
 
@@ -72,10 +77,11 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
     setValues(current => ({ ...current, items: current.items.map(item => item.id === id ? { ...item, [key]: key === "quantity" ? Number(value) : value } : item) })); setDirty(true); setValidationError("");
   }
   return <div className="quote-workspace grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px] xl:gap-6">
+    <QuoteProgress quote={quote} />
     <nav aria-label="Secciones de la cotización" className="sticky top-20 z-20 grid grid-cols-3 gap-1 rounded-2xl border border-line bg-surface p-1 shadow-sm lg:top-2 xl:hidden">
       {[["summary", "Resumen"], ["products", "Productos"], ["details", "Detalles"]].map(([value, label]) => <button key={value} type="button" aria-pressed={panel === value} aria-controls={`${formId}-${value}`} onClick={() => setPanel(value)} className={`min-h-12 rounded-xl px-2 text-sm font-semibold ${panel === value ? "bg-brand-950 text-white" : "text-muted"}`}>{label}</button>)}
     </nav>
-    <div className={`min-w-0 space-y-4 xl:col-start-1 xl:row-start-1 xl:space-y-6 ${panel === "summary" ? "max-xl:hidden" : ""}`}>
+    <div className={`min-w-0 space-y-4 xl:col-start-1 xl:row-start-2 xl:space-y-6 ${panel === "summary" ? "max-xl:hidden" : ""}`}>
       <form id={formId} action={action} className="space-y-4 xl:space-y-6" onInvalidCapture={event => {
         event.preventDefault();
         const target = event.target as HTMLElement;
@@ -130,26 +136,31 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
       </form>
       <div className={panel !== "details" ? "max-xl:hidden" : ""}><InternalNotes quote={quote} disabled={dirty} onDirtyChange={setNotesDirty} /></div>
     </div>
-    <aside id={`${formId}-summary`} className={`space-y-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-start-1 ${panel !== "summary" ? "max-xl:hidden" : ""}`}>
+    <aside id={`${formId}-summary`} className={`space-y-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-start-2 ${panel !== "summary" ? "max-xl:hidden" : ""}`}>
       <section className="overflow-hidden rounded-2xl border border-line bg-surface"><div className="bg-brand-950 p-5 text-white sm:p-6"><p className="text-xs font-semibold uppercase tracking-widest text-white/70">Resumen de la propuesta</p><p className="mt-3 break-words text-xl font-semibold">{values.contactName}</p><p className="mt-2 text-3xl font-bold">{formatMoney(total, quote.currency)}</p><p className="mt-2 text-sm text-white/70">{values.items.reduce((s, item) => s + item.quantity, 0)} unidades · {quote.currency}</p></div>
         <div className="space-y-5 p-5"><p className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={17} />{quote.status === "DRAFT" && quote.issued ? "PDF listo · pendiente de envío" : quoteLabels[quote.status]}</p>
+          <section aria-label="Siguiente paso" className="space-y-3 rounded-xl border border-brand-300 bg-brand-50 p-4">
+            <p className="section-kicker">Siguiente paso</p><h3 className="font-semibold text-brand-800">{next.title}</h3><p className="text-sm leading-6 text-muted">{next.description}</p>
+            {quote.supersededAt && quote.nextVersionId && <Link href={`/cotizaciones/${quote.nextVersionId}`} className={`${primaryButton} w-full`}>Abrir siguiente versión</Link>}
+            {!blocked && quote.status === "DRAFT" && quote.issued && sharing}
+            {!blocked && quote.status === "DRAFT" && (!quote.issued ? <ActionForm intent="issue" values={{ quoteId: quote.id, revision: String(quote.revision) }} label="Generar PDF definitivo" disabled={dirty || pending || stale || Boolean(quote.previousVersionId && !values.adjustmentReason.trim())} disabledReason={issueBlockReason} confirmationSummary={confirmationSummary} confirm={quote.previousVersionId ? "La nueva versión reemplazará la propuesta anterior y requerirá una nueva aceptación. ¿Emitir el PDF?" : "Revisa la propuesta antes de generar el documento que compartirás con el cliente."} /> : <ActionForm intent="status" values={{ quoteId: quote.id, status: "SENT", revision: String(quote.revision) }} label="Marcar como enviada" disabled={dirty || pending} disabledReason={actionBlockReason} confirmationSummary={confirmationSummary} confirm="¿Confirmas que ya compartiste el PDF definitivo con el cliente?" />)}
+            {!blocked && quote.status === "SENT" && <ActionForm formId={acceptanceFormId} intent="status" values={{ quoteId: quote.id, status: "ACCEPTED", revision: String(quote.revision) }} label="Aceptada por cliente" confirmationSummary={confirmationSummary} onPendingChange={setAcceptancePending} confirm="Continúa solo si el cliente ya confirmó que acepta los productos, precios y condiciones de esta cotización." />}
+            {quote.orderId ? <Link href={`/pedidos/${quote.orderId}`} className={`${primaryButton} w-full`}>Abrir pedido asociado</Link> : !blocked && quote.status === "ACCEPTED" && <ActionForm intent="order" values={{ quoteId: quote.id }} label="Crear pedido" confirm="¿Crear el pedido con los productos y precios aceptados?" />}
+          </section>
           <div className="grid gap-3">
             <button type="button" aria-controls={`${formId}-products`} onClick={() => openSection("products")} className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-3 text-left text-brand-800 transition hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-500"><Package size={22} className="shrink-0" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{editable ? "Editar productos" : "Ver productos"}</span><span className="mt-1 block text-xs">{values.items.length} {values.items.length === 1 ? "producto cotizado" : "productos cotizados"}</span></span><ArrowRight size={18} className="shrink-0" /></button>
             <button type="button" aria-controls={`${formId}-comments`} onClick={() => openSection("comments")} className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-3 text-left text-brand-800 transition hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-500"><MessageSquareText size={22} className="shrink-0" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{editable ? "Editar" : "Ver"} comentarios para el cliente</span><span className="mt-1 block text-xs">{values.notes.trim() ? "Comentarios incluidos en el PDF" : "Sin comentarios todavía"}</span></span><ArrowRight size={18} className="shrink-0" /></button>
           </div>
           <p className="text-sm font-semibold">Versión {quote.versionNumber}{quote.supersededAt ? " · Reemplazada" : ""}</p>
           {blocked && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{quote.supersededAt ? "Esta versión fue reemplazada. Consulta la siguiente versión; no puede aceptarse ni generar pedidos." : "Ya existe un pedido para esta cotización. No se permiten nuevas versiones."}</p>}
-          {quote.nextVersionId && <Link href={`/cotizaciones/${quote.nextVersionId}`} className={`${primaryButton} w-full`}>Abrir siguiente versión</Link>}
-          {!blocked && !quote.nextVersionId && (quote.issued || quote.status === "SENT" || quote.status === "ACCEPTED") && (quote.status === "DRAFT" || quote.status === "SENT" || quote.status === "ACCEPTED") && <ActionForm intent="requote" values={{ quoteId: quote.id }} label="Recotizar" secondary disabled={dirty || notesDirty || pending} confirm="Se creará un nuevo borrador. El PDF anterior se conserva y la nueva propuesta requerirá otra aceptación del cliente." />}
-          {quote.issued && !quote.supersededAt && (!quote.familyHasOrder || quote.orderId) && <WhatsAppActions quoteId={quote.id} phone={quote.contactPhone} disabled={dirty || pending || stale} closed={quote.status === "REJECTED" || quote.status === "EXPIRED"} />}
-          {!blocked && quote.status === "DRAFT" && (!quote.issued ? <ActionForm intent="issue" values={{ quoteId: quote.id, revision: String(quote.revision) }} label="Generar PDF definitivo" disabled={dirty || pending || stale || Boolean(quote.previousVersionId && !values.adjustmentReason.trim())} confirmationSummary={confirmationSummary} confirm={quote.previousVersionId ? "La nueva versión reemplazará la propuesta anterior y requerirá una nueva aceptación. ¿Emitir el PDF?" : "Revisa la propuesta antes de generar el documento que compartirás con el cliente."} /> : <ActionForm intent="status" values={{ quoteId: quote.id, status: "SENT", revision: String(quote.revision) }} label="Marcar como enviada" disabled={dirty || pending} confirmationSummary={confirmationSummary} confirm="¿Confirmas que ya compartiste el PDF definitivo con el cliente?" />)}
+          {quote.nextVersionId && !quote.supersededAt && <Link href={`/cotizaciones/${quote.nextVersionId}`} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl border border-line px-4 py-3 text-sm font-semibold">Abrir siguiente versión</Link>}
+          {!blocked && !quote.nextVersionId && (quote.issued || quote.status === "SENT" || quote.status === "ACCEPTED") && (quote.status === "DRAFT" || quote.status === "SENT" || quote.status === "ACCEPTED") && <ActionForm intent="requote" values={{ quoteId: quote.id }} label="Recotizar" secondary disabled={dirty || notesDirty || pending} disabledReason={pending ? "Espera a que termine el guardado." : dirty ? "Guarda los cambios de la propuesta antes de recotizar." : notesDirty ? "Guarda las notas internas antes de recotizar." : undefined} confirm="Se creará un nuevo borrador. El PDF anterior se conserva y la nueva propuesta requerirá otra aceptación del cliente." />}
+          {!(quote.status === "DRAFT" && quote.issued && !blocked) && sharing}
           {!blocked && quote.status === "SENT" && <div className="space-y-4">
-            <ActionForm formId={acceptanceFormId} intent="status" values={{ quoteId: quote.id, status: "ACCEPTED", revision: String(quote.revision) }} label="Aceptada por cliente" confirmationSummary={confirmationSummary} onPendingChange={setAcceptancePending} confirm="Continúa solo si el cliente ya confirmó que acepta los productos, precios y condiciones de esta cotización." />
             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1"><ActionForm intent="status" values={{ quoteId: quote.id, status: "REJECTED" }} label="Rechazada" confirm="¿Confirmas que el cliente rechazó la propuesta?" secondary tone="danger" /><ActionForm intent="status" values={{ quoteId: quote.id, status: "EXPIRED" }} label="Marcar vencida" confirm="¿Quieres cerrar esta propuesta como vencida?" secondary tone="blue" /></div>
           </div>}
-          {quote.orderId ? <Link href="/pedidos" className={`${primaryButton} w-full`}>Ver pedidos</Link> : !blocked && quote.status === "ACCEPTED" && <ActionForm intent="order" values={{ quoteId: quote.id }} label="Crear pedido" confirm="¿Crear el pedido con los productos y precios aceptados?" />}
           {quote.status === "ACCEPTED" && !quote.supersededAt && <p className="flex items-start gap-2 text-xs leading-5 text-muted"><Check size={16} className="shrink-0" />Aceptada por el cliente. No es una aprobación interna.</p>}
-          <PdfActions quoteId={quote.id} disabled={dirty || pending || stale} issued={quote.issued} />
+          <PdfActions quoteId={quote.id} disabled={dirty || pending || stale} disabledReason={actionBlockReason} issued={quote.issued} />
           {!quote.issued && quote.status !== "DRAFT" && !quote.previousVersionId && <p className="text-xs leading-5 text-muted">Cotización anterior a este flujo: no hay PDF original archivado. La vista previa se reconstruye como borrador con los datos disponibles.</p>}
           {!blocked && quote.status === "SENT" && !quote.customerId && <div className="space-y-2 border-t border-line pt-4">
             <FormField label="Cliente asociado"><select name="customerId" form={acceptanceFormId} defaultValue="" disabled={acceptancePending} aria-describedby={customerHelpId} className={quoteInput}><option value="">Detectar automáticamente</option>{customers.map(customer => <option key={customer.id} value={customer.id}>{customer.name} · {customer.email || customer.phone}</option>)}</select></FormField>
@@ -159,7 +170,7 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
       </section>
     </aside>
     <div className="xl:col-span-2"><SaveFeedback state={state} onSuccess={() => setDirty(false)} />{validationError && <p role="alert" className="text-sm text-red-600">{validationError}</p>}</div>
-    {editable && <><div aria-hidden="true" className="h-20 lg:hidden" /><div ref={saveBar} className="quote-save-bar fixed inset-x-4 z-30 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3 shadow-lg lg:sticky lg:inset-x-auto lg:bottom-4 xl:col-span-2"><div className="min-w-0"><p className="text-xs text-muted" role="status">{dirty ? "Cambios sin guardar" : "Propuesta guardada"}</p><p className="truncate text-lg font-bold">{formatMoney(total, quote.currency)}</p></div><button form={formId} type="submit" disabled={pending || !dirty || stale} className={primaryButton}><Save size={17} className="mr-2" />{pending ? "Guardando…" : "Guardar"}</button></div></>}
+    {editable && <><div aria-hidden="true" className="h-20 lg:hidden" /><div ref={saveBar} className="quote-save-bar fixed inset-x-4 z-30 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface p-3 shadow-lg lg:sticky lg:inset-x-auto lg:bottom-4 xl:col-span-2"><div className="min-w-0"><p id={`${formId}-save-help`} className="text-xs text-muted" role="status">{pending ? "Espera a que termine el guardado." : stale ? "Recarga el detalle antes de guardar." : dirty ? "Cambios sin guardar" : "No hay cambios por guardar."}</p><p className="truncate text-lg font-bold">{formatMoney(total, quote.currency)}</p></div><button form={formId} type="submit" aria-describedby={`${formId}-save-help`} disabled={pending || !dirty || stale} className={primaryButton}><Save size={17} className="mr-2" />{pending ? "Guardando…" : "Guardar"}</button></div></>}
   </div>;
 }
 
@@ -175,6 +186,7 @@ function SaveFeedback({ state, onSuccess }: { state: QuoteFormState; onSuccess: 
 }
 
 function InternalNotes({ quote, disabled, onDirtyChange }: { quote: QuoteEditorData; disabled: boolean; onDirtyChange: (dirty: boolean) => void }) {
+  const helpId = useId();
   const [notes, setNotes] = useState(quote.internalNotes);
   const [baseline] = useState(quote.internalNotes);
   const [state, action, pending] = useActionState<QuoteFormState, FormData>(submitQuoteAction, {});
@@ -182,7 +194,8 @@ function InternalNotes({ quote, disabled, onDirtyChange }: { quote: QuoteEditorD
   useEffect(() => { onDirtyChange(notes.trim() !== originalNotes); }, [notes, originalNotes, onDirtyChange]);
   return <section className="surface-card p-5 sm:p-6"><div className="flex items-center gap-2"><LockKeyhole size={18} /><h3 className="section-title">Notas internas</h3></div><p className="mb-4 mt-2 text-sm text-muted">Solo para el equipo. Nunca aparecen en el PDF.</p>
     <form action={action} className="space-y-3"><input type="hidden" name="intent" value="notes" /><input type="hidden" name="quoteId" value={quote.id} /><input type="hidden" name="originalNotes" value={originalNotes} />
-      <fieldset disabled={disabled || pending} className="space-y-3"><FormField label="Comentarios del equipo"><textarea name="internalNotes" value={notes} onChange={event => setNotes(event.target.value)} maxLength={5000} rows={4} className={quoteInput} /></FormField><button type="submit" className="min-h-12 w-full rounded-xl border border-line px-4 py-3 text-sm font-semibold disabled:opacity-50">{pending ? "Guardando…" : "Guardar notas internas"}</button></fieldset>
+      <fieldset disabled={disabled || pending} className="space-y-3"><FormField label="Comentarios del equipo"><textarea name="internalNotes" value={notes} onChange={event => setNotes(event.target.value)} maxLength={5000} rows={4} className={quoteInput} /></FormField><button type="submit" aria-describedby={disabled || pending ? helpId : undefined} className="min-h-12 w-full rounded-xl border border-line px-4 py-3 text-sm font-semibold disabled:opacity-50">{pending ? "Guardando…" : "Guardar notas internas"}</button></fieldset>
+      {(disabled || pending) && <p id={helpId} className="text-xs leading-5 text-muted">{pending ? "Espera a que terminen de guardarse las notas." : "Guarda primero los cambios de la propuesta para poder guardar las notas internas."}</p>}
       {state.message && <p role={state.status === "error" ? "alert" : "status"} className={`text-sm ${state.status === "error" ? "text-red-600" : "text-emerald-700"}`}>{state.message}</p>}
     </form>
   </section>;

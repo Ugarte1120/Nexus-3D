@@ -10,6 +10,7 @@ import { parseRequestItems } from "@/domain/quotes/request-items";
 export type QuoteRequestFormState = {
   status?: "error" | "success";
   message?: string;
+  requestId?: string;
 };
 
 export async function submitQuoteRequest(
@@ -63,15 +64,15 @@ export async function submitQuoteRequest(
         select: { id: true },
       });
       if (!recentDuplicate) {
-        await tx.quoteRequest.create({
+        return await tx.quoteRequest.create({
           data: { businessId: product.businessId, name, email, phone, message, items: { create: items.map((item, position) => ({ ...item, position })) } },
         });
       }
-      return true;
+      return recentDuplicate;
     });
     if (!accepted) return { status: "error", message: "Uno de los productos ya no está disponible. Revisa tu lista o vuelve al catálogo." };
     revalidatePath("/cotizaciones");
-    return { status: "success", message: "Recibimos tu solicitud. Te contactaremos para confirmar detalles y precio final." };
+    return { status: "success", requestId: accepted.id, message: "Recibimos tu solicitud. Te contactaremos para confirmar detalles y precio final." };
   } catch (error) {
     console.error("Unable to submit quote request", error);
     return { status: "error", message: "No pudimos enviar la solicitud. Intenta nuevamente." };

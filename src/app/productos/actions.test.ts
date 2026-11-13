@@ -22,11 +22,20 @@ beforeEach(() => {
   mocks.rateLimit.mockResolvedValue(true);
   mocks.product.findFirst.mockResolvedValue({ id: "product", businessId: "business", slug: "product" });
   mocks.product.findMany.mockResolvedValue([{ id: "product" }]);
+  mocks.quoteRequest.create.mockResolvedValue({ id: "saved-request" });
   mocks.transaction.mockImplementation((_id, work) => work({ product: mocks.product, quoteRequest: mocks.quoteRequest }));
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("public quote submissions", () => {
+  it("returns the actual persisted reference only after a successful insert", async () => {
+    expect(await submitQuoteRequest({}, request())).toMatchObject({ status: "success", requestId: "saved-request" });
+  });
+  it("does not issue a reference when persistence fails", async () => {
+    mocks.quoteRequest.create.mockRejectedValue(new Error("offline"));
+    expect(await submitQuoteRequest({}, request())).toMatchObject({ status: "error" });
+    expect((await submitQuoteRequest({}, request())).requestId).toBeUndefined();
+  });
   it.each([null, "", "   "])("requires a phone even with a valid email (phone: %s)", async phone => {
     const data = request();
     if (phone === null) data.delete("phone"); else data.set("phone", phone);
@@ -65,7 +74,7 @@ describe("public quote submissions", () => {
   });
   it("acknowledges a duplicate without creating another request", async () => {
     mocks.quoteRequest.findFirst.mockResolvedValue({ id: "existing" });
-    expect((await submitQuoteRequest({}, request())).status).toBe("success");
+    expect(await submitQuoteRequest({}, request())).toMatchObject({ status: "success", requestId: "existing" });
     expect(mocks.quoteRequest.create).not.toHaveBeenCalled();
   });
   it("does not create requests for a product removed during submission", async () => {

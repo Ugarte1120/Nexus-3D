@@ -7,6 +7,7 @@ import { BrandLogo } from "@/app/_components/brand-logo";
 import { requireAdministrator } from "@/lib/auth/require-authenticated-user";
 import { getPendingCounts } from "@/db/pending-counts";
 import { DashboardRefresh } from "./_components/dashboard-refresh";
+import { MobileBackLink } from "./_components/mobile-back-link";
 
 export default async function DashboardLayout({
   children,
@@ -36,7 +37,7 @@ export default async function DashboardLayout({
       <main className="min-h-screen min-w-0 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0 lg:pl-72">
         <header className="sticky top-0 z-30 border-b border-line bg-surface/95 px-4 py-3 backdrop-blur-xl md:px-8 lg:relative lg:px-10 lg:py-4">
           <div className="mx-auto flex max-w-7xl items-center justify-between gap-3">
-            <div className="lg:hidden"><BrandLogo className="h-9 w-auto sm:h-11" /></div>
+            <div className="flex min-w-0 items-center gap-2 lg:hidden"><MobileBackLink /><BrandLogo className="h-9 w-auto sm:h-11" /></div>
             <CurrentPageTitle />
             <UserMenu user={{ id: profile.id, name: profile.name, email: profile.email, hasAvatar: Boolean(profile.avatarPath), version: profile.updatedAt.getTime() }} />
           </div>

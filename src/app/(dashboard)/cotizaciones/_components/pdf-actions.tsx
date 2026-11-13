@@ -5,7 +5,7 @@ import { Download, Eye, X } from "lucide-react";
 import { shortId } from "@/domain/operations/format";
 import { useDialogViewport } from "./use-dialog-viewport";
 
-export function PdfActions({ quoteId, disabled, issued }: { quoteId: string; disabled: boolean; issued: boolean }) {
+export function PdfActions({ quoteId, disabled, disabledReason, issued }: { quoteId: string; disabled: boolean; disabledReason?: string; issued: boolean }) {
   const [url, setUrl] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -41,10 +41,10 @@ export function PdfActions({ quoteId, disabled, issued }: { quoteId: string; dis
   }
   return <div className="space-y-2">
     <div className="grid grid-cols-2 gap-2">
-      <button type="button" disabled={disabled || pending} onClick={() => load(false)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold disabled:opacity-50"><Eye size={17} />Vista previa</button>
-      <button type="button" disabled={disabled || pending} onClick={() => load(true)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold disabled:opacity-50"><Download size={17} />PDF</button>
+      <button type="button" aria-describedby={`${titleId}-help`} disabled={disabled || pending} onClick={() => load(false)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold disabled:opacity-50"><Eye size={17} />Vista previa</button>
+      <button type="button" aria-describedby={`${titleId}-help`} disabled={disabled || pending} onClick={() => load(true)} className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-line px-3 text-sm font-semibold disabled:opacity-50"><Download size={17} />PDF</button>
     </div>
-    <p className="text-xs leading-5 text-muted">{pending ? "Preparando documento…" : disabled ? "Guarda los cambios antes de generar el PDF." : issued ? "Documento original conservado. Descárgalo y compártelo con el cliente; descargar no cambia el estado." : "Vista previa del borrador. Genera el PDF definitivo cuando termines de revisar la propuesta."}</p>
+    <p id={`${titleId}-help`} className="text-xs leading-5 text-muted">{pending ? "Preparando documento…" : disabled ? disabledReason || "Guarda los cambios antes de generar el PDF." : issued ? "Documento original conservado. Descárgalo y compártelo con el cliente; descargar no cambia el estado." : "Vista previa del borrador. Genera el PDF definitivo cuando termines de revisar la propuesta."}</p>
     {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     <dialog ref={dialog} aria-labelledby={titleId} className="quote-dialog m-auto w-[calc(100%-1rem)] max-w-5xl overflow-hidden rounded-2xl border border-line bg-surface p-0 text-ink backdrop:bg-black/60" onCancel={event => { event.preventDefault(); setOpen(false); }} onClick={event => { if (event.target === event.currentTarget) setOpen(false); }}>
       <div className="quote-dialog-layout h-[calc(var(--dialog-height)-1rem)]">

@@ -34,7 +34,7 @@ export const navigationItems: readonly NavigationItem[] = [
 export const mobileNavigationItems: readonly NavigationItem[] = [
   { href: "/", label: "Inicio", icon: House },
   { href: "/calculadora", label: "Calculadora", icon: Calculator },
-  { href: "/catalogo", label: "Productos", icon: PackageSearch },
+  { href: "/catalogo", label: "Catálogo", icon: PackageSearch },
   { href: "/pedidos", label: "Pedidos", icon: ClipboardList },
 ];
 

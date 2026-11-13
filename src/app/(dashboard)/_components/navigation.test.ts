@@ -6,6 +6,12 @@ describe("dashboard navigation", () => {
     expect(mobileNavigationItems.map(item => item.href)).toEqual(["/", "/calculadora", "/catalogo", "/pedidos"]);
     expect(isNavigationItemActive("/catalogo/nuevo", "/catalogo")).toBe(true);
   });
+  it("uses the same module names on mobile and desktop", () => {
+    for (const item of mobileNavigationItems) {
+      expect(item.label).toBe(navigationItems.find(desktop => desktop.href === item.href)?.label);
+    }
+    expect(mobileNavigationItems.find(item => item.href === "/catalogo")?.label).toBe("Catálogo");
+  });
   it("exposes the standalone calculator separately from saved quotes", () => {
     expect(navigationItems.find(item => item.href === "/calculadora")?.label).toBe("Calculadora");
     expect(getNavigationTitle("/calculadora")).toBe("Calculadora");

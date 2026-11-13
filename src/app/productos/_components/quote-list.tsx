@@ -7,6 +7,7 @@ import { ClipboardList, PackageSearch, Trash2 } from "lucide-react";
 import { QuoteRequestForm } from "../quote-request-form";
 import { MAX_REQUEST_QUANTITY } from "@/domain/quotes/request-items";
 import { clearSubmittedItems, removeListItem, updateListItem, useQuoteList, type ListItem } from "./quote-list-store";
+import { RequestConfirmation } from "./request-confirmation";
 
 const field = "mt-2 min-h-12 w-full rounded-xl border border-line bg-surface px-3 py-2 text-base";
 
@@ -30,11 +31,11 @@ export function ListItemEditor({ item }: { item: ListItem }) {
 
 export function QuoteList() {
   const items = useQuoteList();
-  const [sent, setSent] = useState(false);
-  if (sent) return <section role="status" className="mt-6 rounded-2xl border border-line bg-surface p-6"><h2 className="text-xl font-semibold">Solicitud enviada</h2><p className="mt-2 text-sm leading-6 text-muted">Recibimos tu lista. Te contactaremos para confirmar detalles y precio final.</p><Link href="/productos" className="mt-4 inline-flex min-h-11 items-center font-semibold text-brand-800">Volver al catálogo</Link></section>;
+  const [sent, setSent] = useState<{ requestId?: string; phone: string; message: string; items: ListItem[] } | null>(null);
+  if (sent) return <div className="mt-6"><RequestConfirmation {...sent}><Link href="/productos" className="mt-4 inline-flex min-h-11 items-center font-semibold text-brand-800">Explorar productos</Link></RequestConfirmation></div>;
   if (!items.length) return <section className="mt-6 rounded-2xl border border-dashed border-line bg-surface p-8 text-center"><ClipboardList aria-hidden="true" className="mx-auto size-8 text-brand-700" /><h2 className="mt-4 text-xl font-semibold">Tu lista está vacía</h2><p className="mt-2 text-sm text-muted">Explora el catálogo y agrega los productos que quieras cotizar.</p><Link href="/productos" className="mt-5 inline-flex min-h-12 items-center rounded-full bg-brand-950 px-5 text-sm font-bold text-white">Explorar productos</Link></section>;
   return <div className="mt-6 space-y-5"><div className="flex flex-wrap items-center justify-between gap-3"><p className="text-sm text-muted">{items.length} {items.length === 1 ? "producto" : "productos"}</p><Link href="/productos" className="inline-flex min-h-11 items-center text-sm font-semibold text-brand-800">Seguir explorando</Link></div>
-    <QuoteRequestForm items={items.map(item => ({ productId: item.id, quantity: item.quantity, message: item.message || null }))} onSuccess={() => { clearSubmittedItems(items); setSent(true); }}>
+    <QuoteRequestForm items={items.map(item => ({ productId: item.id, quantity: item.quantity, message: item.message || null }))} onSuccess={(result, phone, message) => { setSent({ requestId: result.requestId, phone, message, items: items.map(item => ({ ...item })) }); clearSubmittedItems(items); }}>
       <div className="divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">{items.map(item => <ListItemEditor key={item.id} item={item} />)}</div>
     </QuoteRequestForm>
   </div>;

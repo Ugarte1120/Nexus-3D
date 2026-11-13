@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { Prisma } from "@/generated/prisma/client";
 
 const mocks = vi.hoisted(() => ({
   orders: vi.fn(), jobs: vi.fn(), order: vi.fn(), job: vi.fn(), auth: vi.fn(), items: vi.fn(),
@@ -25,9 +26,17 @@ import ProductionDetailPage from "../produccion/[id]/page";
 const product = { images: [{ publicUrl: "/primary.jpg", altText: "Foto principal" }] };
 const imageQuery = { images: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 1 } };
 
-beforeEach(() => { vi.clearAllMocks(); mocks.orders.mockResolvedValue([]); mocks.jobs.mockResolvedValue([]); mocks.order.mockResolvedValue(null); mocks.job.mockResolvedValue(null); mocks.items.mockResolvedValue([]); });
+beforeEach(() => { vi.clearAllMocks(); mocks.auth.mockResolvedValue({ sub: "user" }); mocks.orders.mockResolvedValue([]); mocks.jobs.mockResolvedValue([]); mocks.order.mockResolvedValue(null); mocks.job.mockResolvedValue(null); mocks.items.mockResolvedValue([]); });
 
 describe("order and production card traceability", () => {
+  it("isolates each inbox by the authenticated user, business and module", async () => {
+    mocks.auth.mockResolvedValue({ sub: "another-user" });
+    const orders = await OrdersPage();
+    const production = await ProductionPage();
+    expect(orders.props.children.at(-1).props.storageKey).toBe("nexus:operations:v1:business:another-user:orders");
+    expect(production.props.children.at(-1).props.storageKey).toBe("nexus:operations:v1:business:another-user:production");
+    expect(orders.props.children.at(-1).key).toBe(orders.props.children.at(-1).props.storageKey);
+  });
   it("spaces the production disclosure icon apart from its label", async () => {
     mocks.jobs.mockResolvedValue([]);
     const html = renderToStaticMarkup(await ProductionPage());
@@ -142,7 +151,7 @@ describe("order and production card traceability", () => {
 describe("operation detail pages", () => {
   const id = "12345678-1234-1234-1234-123456789abc";
   it("shows all order items, amounts, notes and delivery action", async () => {
-    mocks.order.mockResolvedValue({ id, status: "READY", quoteId: "abcdef12-3456", customer: { name: "Cliente" }, createdAt: new Date("2026-11-12"), dueDate: null, notes: "Entregar por la tarde", payments: [], items: [{ id: "item-01", quantity: 2, description: "Pieza", unitPrice: 100, product, productionJobs: [{ id: "job-01", status: "COMPLETED", quantity: 2 }] }, { id: "item-02", quantity: 1, description: "Producto sin foto", unitPrice: 50, product: null, productionJobs: [{ id: "job-02", status: "COMPLETED", quantity: 1 }] }] });
+    mocks.order.mockResolvedValue({ id, status: "READY", quoteId: "abcdef12-3456", customer: { name: "Cliente" }, createdAt: new Date("2026-11-12"), dueDate: null, notes: "Entregar por la tarde", payments: [], items: [{ id: "item-01", quantity: 2, description: "Pieza", unitPrice: new Prisma.Decimal(100), product, productionJobs: [{ id: "job-01", status: "COMPLETED", quantity: 2 }] }, { id: "item-02", quantity: 1, description: "Producto sin foto", unitPrice: new Prisma.Decimal(50), product: null, productionJobs: [{ id: "job-02", status: "COMPLETED", quantity: 1 }] }] });
     const html = renderToStaticMarkup(await OrderDetailPage({ params: Promise.resolve({ id }) }));
     expect(mocks.auth).toHaveBeenCalled();
     expect(mocks.order).toHaveBeenCalledWith(expect.objectContaining({ where: { id, businessId: "business" } }));

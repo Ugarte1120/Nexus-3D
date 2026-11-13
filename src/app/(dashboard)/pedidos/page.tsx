@@ -11,13 +11,15 @@ import { SubmitButton } from "../_components/submit-button";
 import { OperationsInbox } from "../_components/operations-inbox";
 import { OrderCard } from "../_components/operation-cards";
 import { createOrder } from "./actions";
+import { operationsInboxKey } from "@/domain/operations/inbox-state";
 
 export const metadata: Metadata = { title: "Pedidos" };
 const input = "h-12 w-full rounded-xl border border-line bg-surface px-3 text-base font-normal";
 
 export default async function OrdersPage() {
-  await requireAuthenticatedUser();
+  const actor = await requireAuthenticatedUser();
   const business = await requirePrimaryBusiness();
+  const inboxKey = operationsInboxKey("orders", business.id, actor.sub);
   const prisma = getPrisma();
   const [customers, products, orders] = await Promise.all([
     prisma.customer.findMany({ where: { businessId: business.id }, orderBy: { name: "asc" } }),
@@ -40,7 +42,7 @@ export default async function OrdersPage() {
         </form>
       </div>
     </details>
-    <OperationsInbox labels={orderLabels} closedStatuses={closedOrderStatuses} emptyMessage="Crea el primer pedido cuando tengas un cliente y un producto." rows={orders.map(order => ({
+    <OperationsInbox key={inboxKey} storageKey={inboxKey} labels={orderLabels} closedStatuses={closedOrderStatuses} emptyMessage="Crea el primer pedido cuando tengas un cliente y un producto." rows={orders.map(order => ({
       id: order.id, status: order.status,
       search: `${order.id} ${shortId(order.id)} ${order.quoteId ? `COT-${shortId(order.quoteId)}` : "Pedido directo"} ${order.customer?.name ?? ""} ${order.items.map(item => item.description).join(" ")}`,
       content: <OrderCard order={order} currency={business.currencyCode} />,

@@ -32,4 +32,17 @@ describe("quotation action confirmation integration", () => {
     expect(html).not.toContain("<dialog");
     expect(html).not.toContain("aria-haspopup");
   });
+  it("associates a disabled action with a visible explanation", () => {
+    const html = renderToStaticMarkup(createElement(ActionForm, { label: "Generar PDF", intent: "issue", values: {}, disabled: true, disabledReason: "Guarda los cambios antes de continuar." }));
+    const helpId = html.match(/aria-describedby="([^"]+)"/)?.[1];
+    expect(helpId).toBeDefined();
+    expect(html).toContain(`id="${helpId}"`);
+    expect(html).toContain("Guarda los cambios antes de continuar.");
+    expect(html).toContain('<fieldset disabled=""');
+  });
+  it("does not display an obsolete reason when the action is enabled", () => {
+    const html = renderToStaticMarkup(createElement(ActionForm, { label: "Generar PDF", intent: "issue", values: {}, disabledReason: "Guarda los cambios antes de continuar." }));
+    expect(html).not.toContain("Guarda los cambios antes de continuar.");
+    expect(html).not.toContain("aria-describedby");
+  });
 });
