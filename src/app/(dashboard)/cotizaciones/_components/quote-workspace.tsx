@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useActionState, useEffect, useId, useRef, useState } from "react";
-import { Check, Clock3, LockKeyhole, Save } from "lucide-react";
+import { ArrowRight, Check, Clock3, LockKeyhole, MessageSquareText, Package, Save } from "lucide-react";
 import { FormField } from "../../_components/form-field";
 import { formatMoney, shortId } from "@/domain/operations/format";
 import { QUOTE_VALIDITY_DAYS, quoteLabels, quoteTotal, type QuoteStatus } from "@/domain/quotes/workflow";
@@ -24,6 +24,17 @@ export type QuoteEditorData = {
 export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; customers: { id: string; name: string; email: string | null; phone: string | null }[] }) {
   const [panel, setPanel] = useState("summary");
   const formId = useId();
+  const [sectionTarget, setSectionTarget] = useState<{ id: string } | null>(null);
+  useEffect(() => {
+    if (!sectionTarget) return;
+    const section = document.getElementById(sectionTarget.id);
+    section?.focus({ preventScroll: true });
+    section?.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, [sectionTarget]);
+  function openSection(section: "products" | "comments") {
+    setPanel("products");
+    setSectionTarget({ id: `${formId}-${section}` });
+  }
   const acceptanceFormId = useId();
   const customerHelpId = useId();
   const [acceptancePending, setAcceptancePending] = useState(false);
@@ -74,8 +85,6 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
         setValidationError((target as HTMLInputElement).validationMessage);
         const section = target.closest<HTMLElement>("[data-quote-panel]");
         if (section) setPanel(section.dataset.quotePanel!);
-        const product = target.closest("details");
-        if (product) product.open = true;
         requestAnimationFrame(() => { target.focus(); target.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }); });
       }}>
         <input type="hidden" name="intent" value="save" /><input type="hidden" name="quoteId" value={quote.id} /><input type="hidden" name="revision" value={revision} />
@@ -90,24 +99,28 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
               <FormField label="Teléfono con código de país"><input {...field("contactPhone")} type="tel" maxLength={40} autoComplete="tel" className={quoteInput} /></FormField>
             </div>}
           </section>
-          <section id={`${formId}-products`} data-quote-panel="products" className={`surface-card p-4 sm:p-6 ${panel !== "products" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Propuesta económica</p><h3 className="section-title">Productos cotizados</h3>
-            <p className="mt-2 text-sm text-muted">{editable ? "Abre un producto para ajustar su descripción, cantidad y precio." : "Productos y precios del documento emitido."}</p>
-            <div className="mt-4 space-y-3">{values.items.map(item => <details key={item.id} className="rounded-2xl border border-line p-3 sm:p-4">
-              <summary className="flex min-h-14 cursor-pointer items-center gap-3 [&::-webkit-details-marker]:hidden">
+          <section id={`${formId}-products`} tabIndex={-1} data-quote-panel="products" className={`surface-card scroll-mt-40 p-4 focus-visible:outline-2 focus-visible:outline-brand-500 sm:p-6 xl:scroll-mt-6 ${panel !== "products" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Propuesta económica</p><h3 className="section-title">Productos cotizados</h3>
+            <p className="mt-2 text-sm text-muted">{editable ? "Ajusta la descripción, cantidad y precio de cada producto." : "Productos y precios del documento emitido."}</p>
+            <div className="mt-4 space-y-3">{values.items.map(item => <article key={item.id} className="rounded-2xl border border-line p-3 sm:p-4">
+              <div className="flex min-h-14 items-center gap-3">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 {item.imageUrl ? <img src={item.imageUrl} alt="" className="size-12 shrink-0 rounded-xl bg-white object-contain" /> : <div className="grid size-12 shrink-0 place-items-center rounded-xl bg-canvas text-center text-xs text-muted">Sin foto</div>}
-                <div className="min-w-0 flex-1"><p className="line-clamp-2 break-words text-sm font-semibold">{item.description}</p><p className="mt-1 text-xs text-muted">{item.quantity} × {formatMoney(Number(item.unitPrice), quote.currency)}</p></div>
-                <span className="max-w-[45%] break-words text-right text-sm font-bold">{formatMoney(quoteTotal([item]), quote.currency)} <span aria-hidden="true" className="text-muted">⌄</span></span>
-              </summary>
+                <div className="min-w-0 flex-1"><p className="whitespace-pre-wrap break-words text-sm font-semibold">{item.description}</p><p className="mt-1 text-xs text-muted">{item.quantity} × {formatMoney(Number(item.unitPrice), quote.currency)}</p></div>
+                <span className="max-w-[45%] break-words text-right text-sm font-bold">{formatMoney(quoteTotal([item]), quote.currency)}</span>
+              </div>
               <input type="hidden" name="itemId" value={item.id} />
               {editable ? <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <FormField label="Descripción para el cliente" className="sm:col-span-2"><textarea name={`description-${item.id}`} value={item.description} onChange={e => changeItem(item.id, "description", e.target.value)} required maxLength={240} rows={2} className={quoteInput} /></FormField>
                 <FormField label="Cantidad"><input name={`quantity-${item.id}`} type="number" inputMode="numeric" min="1" max="1000000" step="1" required value={item.quantity || ""} onChange={e => changeItem(item.id, "quantity", e.target.value)} className={quoteInput} /></FormField>
                 <FormField label={`Precio unitario (${quote.currency})`}><input name={`price-${item.id}`} type="number" inputMode="decimal" min="0.01" step="0.01" max="9999999999.99" required value={item.unitPrice} onChange={e => changeItem(item.id, "unitPrice", e.target.value)} className={quoteInput} /></FormField>
-              </div> : <p className="mt-3 whitespace-pre-wrap text-sm leading-6">{item.description}</p>}
-            </details>)}</div>
+              </div> : null}
+            </article>)}</div>
           </section>
-          <section data-quote-panel="products" className={`surface-card p-4 sm:p-6 ${panel !== "products" ? "max-xl:hidden" : ""}`}><h3 className="section-title">Comentarios para el cliente</h3><p className="mt-2 text-sm text-muted">Se incluyen en el PDF. Explica aquí los alcances o cambios de la propuesta; no son notas internas.</p>{editable ? <div className="mt-4 space-y-4">{quote.previousVersionId && <FormField label="Motivo del ajuste (visible para el cliente)"><textarea {...field("adjustmentReason")} required maxLength={3000} rows={3} placeholder="Ej. Ajuste acordado por el acabado especial y la personalización solicitada" className={quoteInput} /></FormField>}<FormField label="Comentarios visibles para el cliente"><textarea {...field("notes")} maxLength={3000} rows={4} placeholder="Acabado, personalización, alcance y aclaraciones de la propuesta" className={quoteInput} /></FormField></div> : <dl className="mt-4 space-y-4">{quote.previousVersionId && <ReadOnly label="Motivo del ajuste" value={values.adjustmentReason} />}<ReadOnly label="Comentarios para el cliente" value={values.notes} /></dl>}</section>
+          <section id={`${formId}-comments`} tabIndex={-1} data-quote-panel="products" className={`scroll-mt-40 rounded-2xl border-2 border-brand-300 bg-brand-50 p-4 focus-visible:outline-2 focus-visible:outline-brand-500 sm:p-6 xl:scroll-mt-6 ${panel !== "products" ? "max-xl:hidden" : ""}`}>
+            <div className="flex items-start gap-3"><MessageSquareText size={24} className="mt-1 shrink-0 text-brand-700" /><div><h3 className="section-title">Comentarios para el cliente</h3><p className="mt-2 inline-flex rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-800">Se incluye en el PDF</p></div></div>
+            <p id={`${formId}-comments-help`} className="mt-3 text-sm text-muted">Explica los acabados, personalizaciones y alcances de la propuesta. El cliente podrá leer estos comentarios; no son notas internas.</p>
+            {editable ? <div className="mt-4 space-y-4">{quote.previousVersionId && <FormField label="Motivo del ajuste (visible para el cliente)"><textarea {...field("adjustmentReason")} required maxLength={3000} rows={3} placeholder="Ej. Ajuste acordado por el acabado especial y la personalización solicitada" className={quoteInput} /></FormField>}<FormField label="Escribe aquí los comentarios para el cliente"><textarea {...field("notes")} aria-describedby={`${formId}-comments-help`} maxLength={3000} rows={6} placeholder="Ej. Incluye acabado mate y nombre personalizado. No incluye instalación." className={`${quoteInput} min-h-40 resize-y border-brand-300 focus-visible:outline-2 focus-visible:outline-brand-500`} /></FormField><p className="text-right text-xs text-muted">{values.notes.length} / 3000 caracteres</p></div> : <dl className="mt-4 space-y-4">{quote.previousVersionId && <ReadOnly label="Motivo del ajuste" value={values.adjustmentReason} />}<ReadOnly label="Comentarios para el cliente" value={values.notes} /></dl>}
+          </section>
           <section data-quote-panel="details" className={`surface-card p-4 sm:p-6 ${panel !== "details" ? "max-xl:hidden" : ""}`}><p className="section-kicker">Información del PDF</p><h3 className="section-title">Condiciones de la propuesta</h3>{!editable ? <dl className="mt-4 grid gap-4 text-sm"><ReadOnly label="Válida hasta" value={quote.validUntil} /><ReadOnly label="Entrega" value={values.deliveryTerms} /><ReadOnly label="Pago" value={values.paymentTerms} /></dl> : <div className="mt-5 grid gap-4">
             <p className="rounded-xl border border-line bg-canvas p-3 text-sm leading-6 text-muted">Vigencia de {QUOTE_VALIDITY_DAYS} días a partir de la emisión del PDF definitivo. La fecha de vencimiento se asigna automáticamente al generarlo.</p>
             <FormField label="Tiempo estimado de entrega"><textarea {...field("deliveryTerms")} maxLength={2000} rows={2} placeholder="Ej. 5 días hábiles a partir del anticipo" className={quoteInput} /></FormField>
@@ -120,10 +133,12 @@ export function QuoteWorkspace({ quote, customers }: { quote: QuoteEditorData; c
     <aside id={`${formId}-summary`} className={`space-y-5 xl:sticky xl:top-6 xl:col-start-2 xl:row-start-1 ${panel !== "summary" ? "max-xl:hidden" : ""}`}>
       <section className="overflow-hidden rounded-2xl border border-line bg-surface"><div className="bg-brand-950 p-5 text-white sm:p-6"><p className="text-xs font-semibold uppercase tracking-widest text-white/70">Resumen de la propuesta</p><p className="mt-3 break-words text-xl font-semibold">{values.contactName}</p><p className="mt-2 text-3xl font-bold">{formatMoney(total, quote.currency)}</p><p className="mt-2 text-sm text-white/70">{values.items.reduce((s, item) => s + item.quantity, 0)} unidades · {quote.currency}</p></div>
         <div className="space-y-5 p-5"><p className="flex items-center gap-2 text-sm font-semibold"><Clock3 size={17} />{quote.status === "DRAFT" && quote.issued ? "PDF listo · pendiente de envío" : quoteLabels[quote.status]}</p>
-          <button type="button" onClick={() => setPanel("products")} className="min-h-12 w-full rounded-xl border border-line px-3 text-sm font-semibold xl:hidden">{editable ? "Editar" : "Ver"} {values.items.length} {values.items.length === 1 ? "producto" : "productos"} →</button>
+          <div className="grid gap-3">
+            <button type="button" aria-controls={`${formId}-products`} onClick={() => openSection("products")} className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-3 text-left text-brand-800 transition hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-500"><Package size={22} className="shrink-0" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{editable ? "Editar productos" : "Ver productos"}</span><span className="mt-1 block text-xs">{values.items.length} {values.items.length === 1 ? "producto cotizado" : "productos cotizados"}</span></span><ArrowRight size={18} className="shrink-0" /></button>
+            <button type="button" aria-controls={`${formId}-comments`} onClick={() => openSection("comments")} className="flex min-h-16 w-full items-center gap-3 rounded-xl border border-brand-300 bg-brand-50 p-3 text-left text-brand-800 transition hover:bg-brand-100 focus-visible:outline-2 focus-visible:outline-brand-500"><MessageSquareText size={22} className="shrink-0" /><span className="min-w-0 flex-1"><span className="block text-sm font-semibold">{editable ? "Editar" : "Ver"} comentarios para el cliente</span><span className="mt-1 block text-xs">{values.notes.trim() ? "Comentarios incluidos en el PDF" : "Sin comentarios todavía"}</span></span><ArrowRight size={18} className="shrink-0" /></button>
+          </div>
           <p className="text-sm font-semibold">Versión {quote.versionNumber}{quote.supersededAt ? " · Reemplazada" : ""}</p>
           {blocked && <p role="status" className="rounded-xl bg-brand-50 p-3 text-sm text-brand-800">{quote.supersededAt ? "Esta versión fue reemplazada. Consulta la siguiente versión; no puede aceptarse ni generar pedidos." : "Ya existe un pedido para esta cotización. No se permiten nuevas versiones."}</p>}
-          <button type="button" onClick={() => setPanel("products")} className="min-h-11 w-full rounded-xl border border-line px-3 text-sm font-semibold xl:hidden">{editable ? "Editar" : "Ver"} comentarios para el cliente →</button>
           {quote.nextVersionId && <Link href={`/cotizaciones/${quote.nextVersionId}`} className={`${primaryButton} w-full`}>Abrir siguiente versión</Link>}
           {!blocked && !quote.nextVersionId && (quote.issued || quote.status === "SENT" || quote.status === "ACCEPTED") && (quote.status === "DRAFT" || quote.status === "SENT" || quote.status === "ACCEPTED") && <ActionForm intent="requote" values={{ quoteId: quote.id }} label="Recotizar" secondary disabled={dirty || notesDirty || pending} confirm="Se creará un nuevo borrador. El PDF anterior se conserva y la nueva propuesta requerirá otra aceptación del cliente." />}
           {quote.issued && !quote.supersededAt && (!quote.familyHasOrder || quote.orderId) && <WhatsAppActions quoteId={quote.id} phone={quote.contactPhone} disabled={dirty || pending || stale} closed={quote.status === "REJECTED" || quote.status === "EXPIRED"} />}

@@ -68,6 +68,7 @@ describe("direct operation actions", () => {
   it("announces success and actionable errors", () => {
     mocks.state = { status: "success", message: "Estado actualizado correctamente." };
     expect(render()).toContain('role="status"'); expect(render()).toContain(mocks.state.message);
+    expect(render()).toContain("fixed"); expect(render()).toContain("Cerrar notificación");
     mocks.state = { status: "error", message: "No hay material suficiente" };
     expect(render()).toContain('role="alert"'); expect(render()).toContain(mocks.state.message);
   });

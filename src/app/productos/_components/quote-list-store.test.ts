@@ -17,6 +17,17 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("persistent quotation selection", () => {
+  it("preserves product photographs through edits and storage reads", () => {
+    const withImage = { ...product, image: { url: "/brand/favicon-transparent.png", alt: "First product" } };
+    addToList(withImage);
+    updateListItem(product.id, { quantity: 2, message: "Blue" });
+    expect(current()).toEqual([{ ...withImage, quantity: 2, message: "Blue" }]);
+  });
+  it("keeps legacy selections and ignores malformed optional photos", () => {
+    const legacy = { ...product, quantity: 2, message: "Keep this" };
+    expect(readList(JSON.stringify([legacy]))).toEqual([legacy]);
+    expect(readList(JSON.stringify([{ ...legacy, image: { url: 123, alt: null } }]))).toEqual([legacy]);
+  });
   it("adds products only once and preserves changes while browsing", () => {
     addToList(product); addToList(product);
     updateListItem(product.id, { quantity: 3, message: "Blue" });

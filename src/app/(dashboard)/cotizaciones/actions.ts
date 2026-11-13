@@ -12,6 +12,7 @@ import { resolveQuoteCustomer } from "@/lib/quotes/customer";
 import { getQuoteDetail } from "@/lib/quotes/queries";
 import { renderQuotePdf } from "@/lib/quotes/pdf";
 import { assertAdjustmentReason, assertOperableVersion, supersedePreviousVersion } from "@/lib/quotes/versions";
+import { parseRequestItems } from "@/domain/quotes/request-items";
 
 export type QuoteFormState = { status?: "error" | "success"; message?: string; quoteId?: string; revision?: number; savedNotes?: string };
 
@@ -33,20 +34,33 @@ export async function createCustomer(formData: FormData) {
 export async function createQuote(formData: FormData) {
   await requireAuthenticatedUser();
   const business = await requirePrimaryBusiness();
+  const productIds = formData.getAll("productId");
+  const quantities = formData.getAll("quantity");
+  if (productIds.length !== quantities.length || quantities.some(value => typeof value !== "string")) {
+    throw new QuoteWorkflowError("Revisa los productos y sus cantidades.");
+  }
+  let requestedItems: ReturnType<typeof parseRequestItems>;
+  try {
+    requestedItems = parseRequestItems(productIds.map((productId, index) => ({ productId, quantity: Number(quantities[index]) })));
+  } catch (error) {
+    throw new QuoteWorkflowError(error instanceof Error ? error.message : "Revisa los productos y sus cantidades.");
+  }
   const quote = await withBusinessTransaction(business.id, async tx => {
-    const product = await tx.product.findFirst({ where: { id: formId(formData, "productId"), businessId: business.id, isActive: true }, include: { images: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 1 } } });
-    if (!product) throw new QuoteWorkflowError("El producto no está disponible.");
+    const items = [];
+    for (const { productId, quantity } of requestedItems) {
+      const product = await tx.product.findFirst({ where: { id: productId, businessId: business.id, isActive: true }, include: { images: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 1 } } });
+      if (!product) throw new QuoteWorkflowError("Uno de los productos ya no está disponible. Revisa la selección.");
+      items.push({ productId: product.id, description: product.name, quantity, unitPrice: product.suggestedPrice, imagePath: product.images[0]?.storagePath, imageUrl: product.images[0]?.publicUrl });
+    }
     const customerId = optionalFormText(formData, "customerId", 80);
     const customer = customerId ? await tx.customer.findFirst({ where: { id: customerId, businessId: business.id } }) : null;
     if (customerId && !customer) throw new QuoteWorkflowError("El cliente no pertenece a este negocio.");
     const contact = customer ? { contactName: customer.name, contactEmail: customer.email, contactPhone: customer.phone } : readContact(formData);
-    const quantity = formNumber(formData, "quantity", { integer: true, positive: true });
-    if (quantity > 1000000) throw new QuoteWorkflowError("La cantidad supera el límite de un millón de unidades.");
-    assertSafeQuoteAmounts([{ quantity, unitPrice: product.suggestedPrice.toString() }]);
+    assertSafeQuoteAmounts(items.map(item => ({ quantity: item.quantity, unitPrice: item.unitPrice.toString() })));
     return tx.quote.create({ data: {
       businessId: business.id, customerId: customer?.id, ...contact,
       validUntil: null, notes: optionalFormText(formData, "notes", 3000),
-      items: { create: { productId: product.id, description: product.name, quantity, unitPrice: product.suggestedPrice, imagePath: product.images[0]?.storagePath, imageUrl: product.images[0]?.publicUrl } },
+      items: { create: items },
       activity: { create: { label: "Cotización creada como borrador" } },
     } });
   });
@@ -210,7 +224,7 @@ export async function convertQuoteRequest(formData: FormData) {
     if (!request) throw new QuoteWorkflowError("Solicitud no encontrada.");
     if (request.status === "CONVERTED") return request.quote?.id;
     if (request.status === "CLOSED") throw new QuoteWorkflowError("La solicitud está cerrada.");
-    if (!request.items.length) throw new QuoteWorkflowError("La solicitud no tiene productos.");
+    if (!request.items.length && !request.ideaQuantity) throw new QuoteWorkflowError("La solicitud no tiene productos.");
     const quote = await tx.quote.create({
       data: {
         businessId: business.id,
@@ -219,7 +233,7 @@ export async function convertQuoteRequest(formData: FormData) {
         originalMessage: [request.message, ...request.items.filter(item => item.message).map(item => `${item.product.name} (${item.quantity} unidades): ${item.message}`)].filter(Boolean).join("\n\n") || null,
         activity: { create: { label: "Borrador creado desde una solicitud del catálogo" } },
         items: {
-          create: request.items.map(item => ({
+          create: request.ideaQuantity ? [{ description: "Idea personalizada", quantity: request.ideaQuantity, unitPrice: 0 }] : request.items.map(item => ({
             productId: item.product.id,
             description: item.product.name,
             quantity: item.quantity,

@@ -7,8 +7,8 @@ const nextConfig: NextConfig = {
     "/cotizaciones/*": ["./public/brand/nexus-02-horizontal-dark.png"],
   },
   experimental: {
-    // Product files go directly to private Storage; only avatar multipart
-    // requests (2 MiB plus overhead) still pass through Server Actions.
+    // Product files go directly to private Storage; avatars and public idea
+    // references use bounded multipart requests (2 MiB plus overhead).
     serverActions: { bodySizeLimit: "3mb" },
     proxyClientMaxBodySize: "3mb",
   },

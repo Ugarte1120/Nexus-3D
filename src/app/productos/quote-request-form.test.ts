@@ -6,6 +6,10 @@ vi.mock("./actions", () => ({ submitQuoteRequest: vi.fn() }));
 import { QuoteRequestForm } from "./quote-request-form";
 
 describe("public quotation contact fields", () => {
+  it("provides the requested customization hint for individual product inquiries", () => {
+    const html = renderToStaticMarkup(createElement(QuoteRequestForm, { productId: "product", productName: "Product" }));
+    expect(html).toContain('placeholder="Aquí agrega si deseas alguna caracteristica especial, algun nombre o algun logotipo"');
+  });
   it("marks the phone as required but keeps email optional", () => {
     const html = renderToStaticMarkup(createElement(QuoteRequestForm, { productId: "product", productName: "Product" }));
     const phone = html.match(/<input\b[^>]*name="phone"[^>]*>/)?.[0];

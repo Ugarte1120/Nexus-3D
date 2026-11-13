@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, Layers3, PackageCheck, Play } from "lucide-react";
 import type { OperationState, StatusAction } from "@/domain/operations/status-actions";
 import { submitOperationStatus } from "./operation-status-action";
+import { ActionToast } from "./action-toast";
 
 export function OperationActions({ kind, id, reference, actions, detail = false, linkAction }: {
   kind: "order" | "production"; id: string; reference: string; actions: StatusAction[]; detail?: boolean;
@@ -46,7 +47,8 @@ export function OperationActions({ kind, id, reference, actions, detail = false,
         {linkAction && <Link href={linkAction.href} aria-disabled={pending || undefined} tabIndex={pending ? -1 : undefined} onClick={event => { if (pending || submitting.current) event.preventDefault(); }} className={`relative z-20 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl font-semibold transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 ${orderCard ? `w-full ${primaryTone}` : "border border-line text-brand-800 hover:bg-brand-50"} ${controlSize} ${pending ? "cursor-wait opacity-50" : ""}`}>{orderCard && <Layers3 size={16} aria-hidden="true" className="shrink-0" />}{linkAction.label}{!orderCard && <ArrowUpRight size={15} aria-hidden="true" />}</Link>}
       </fieldset>
     </form>
-    <div aria-live="polite">{state.message && <p role={state.status === "error" ? "alert" : "status"} className={`relative z-20 mt-3 text-xs leading-5 ${state.status === "error" ? "text-red-700" : "text-emerald-700"}`}>{state.message}</p>}</div>
+    {state.status === "success" && <ActionToast feedback={state} />}
+    <div aria-live="polite">{state.status === "error" && state.message && <p role="alert" className="relative z-20 mt-3 text-xs leading-5 text-red-700">{state.message}</p>}</div>
     {detail && !actions.length && <p className="text-sm text-muted">No hay cambios de estado disponibles en este momento.</p>}
     <OperationConfirmation selected={confirming} reference={reference} onClose={() => setConfirming(null)} onConfirm={() => {
       if (pending || submitting.current) return;

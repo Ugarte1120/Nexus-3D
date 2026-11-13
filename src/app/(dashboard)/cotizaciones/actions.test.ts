@@ -52,6 +52,56 @@ beforeEach(() => {
   mocks.render.mockResolvedValue(Buffer.from("%PDF-original"));
 });
 
+describe("internal multi-product quote creation", () => {
+  function creationForm(items = [{ productId: "first", quantity: "2" }, { productId: "second", quantity: "5" }]) {
+    const data = form({ contactName: "Prospect", contactEmail: "prospect@example.com" });
+    for (const item of items) { data.append("productId", item.productId); data.append("quantity", item.quantity); }
+    return data;
+  }
+
+  it("creates every selected product with its own quantity and catalog snapshot", async () => {
+    mocks.tx.product.findFirst.mockImplementation(async ({ where }) => ({ id: where.id, name: `Product ${where.id}`, suggestedPrice: new Prisma.Decimal(where.id === "first" ? 10 : 25), images: [{ storagePath: `${where.id}.jpg`, publicUrl: `https://example.com/${where.id}.jpg` }] }));
+    expect(await createQuote(creationForm())).toBe("quote");
+    expect(mocks.tx.quote.create.mock.calls[0][0].data.items.create).toEqual([
+      expect.objectContaining({ productId: "first", description: "Product first", quantity: 2, unitPrice: new Prisma.Decimal(10), imagePath: "first.jpg" }),
+      expect.objectContaining({ productId: "second", description: "Product second", quantity: 5, unitPrice: new Prisma.Decimal(25), imagePath: "second.jpg" }),
+    ]);
+    expect(mocks.tx.product.findFirst).toHaveBeenCalledTimes(2);
+    for (const [query] of mocks.tx.product.findFirst.mock.calls) expect(query.where).toMatchObject({ businessId: "business", isActive: true });
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
+  });
+
+  it("still creates a single-product quote", async () => {
+    await createQuote(creationForm([{ productId: "product", quantity: "3" }]));
+    expect(mocks.tx.quote.create.mock.calls[0][0].data.items.create).toEqual([expect.objectContaining({ productId: "product", quantity: 3 })]);
+  });
+
+  it.each(["0", "-1", "1.5", "1000001", "", "invalid"])("rejects invalid quantities (%s) without writing a quote", async quantity => {
+    await expect(createQuote(creationForm([{ productId: "first", quantity }]))).rejects.toThrow("cantidad");
+    expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects empty, duplicate, oversized and mismatched lists", async () => {
+    await expect(createQuote(creationForm([]))).rejects.toThrow("1 y 30");
+    await expect(createQuote(creationForm([{ productId: "first", quantity: "1" }, { productId: "first", quantity: "2" }]))).rejects.toThrow("repetidos");
+    await expect(createQuote(creationForm(Array.from({ length: 31 }, (_, index) => ({ productId: `product-${index}`, quantity: "1" }))))).rejects.toThrow("1 y 30");
+    const mismatched = creationForm(); mismatched.append("quantity", "3");
+    await expect(createQuote(mismatched)).rejects.toThrow("cantidades");
+    expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+
+  it("does not partially create a quote if any product is unavailable", async () => {
+    mocks.tx.product.findFirst.mockResolvedValueOnce({ id: "first", name: "First", suggestedPrice: new Prisma.Decimal(10), images: [] }).mockResolvedValueOnce(null);
+    await expect(createQuote(creationForm())).rejects.toThrow("no está disponible");
+    expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+
+  it("returns useful validation feedback through the action", async () => {
+    const data = creationForm([]); data.set("intent", "create");
+    expect(await submitQuoteAction({}, data)).toMatchObject({ status: "error", message: "Selecciona entre 1 y 30 productos para tu cotización." });
+  });
+});
+
 describe("prospect-first quotation acceptance", () => {
   it("does not create or even search for a customer while preparing a request", async () => {
     mocks.tx.quoteRequest.findFirst.mockResolvedValue({ id: "request", status: "NEW", name: "Client", email: " CLIENT@Example.com ", phone: "+52 55 1234 5678", message: "Original request", items: [{ quantity: 2, message: null, product: { id: "product", name: "Product", suggestedPrice: 10, images: [] } }] });
@@ -85,6 +135,15 @@ describe("prospect-first quotation acceptance", () => {
     mocks.tx.quoteRequest.findFirst.mockResolvedValue({ status: "NEW", items: [] });
     await expect(convertQuoteRequest(form({ requestId: "request" }))).rejects.toThrow("no tiene productos");
     expect(mocks.tx.quote.create).not.toHaveBeenCalled();
+  });
+  it("prepares a custom idea as an editable manual item without inventing a product or price", async () => {
+    mocks.tx.quoteRequest.findFirst.mockResolvedValue({ id: "request", status: "NEW", name: "Client", phone: "5512345678", message: "Lamp shaped like a moon", ideaQuantity: 4, items: [] });
+    expect(await convertQuoteRequest(form({ requestId: "request" }))).toBe("quote");
+    const data = mocks.tx.quote.create.mock.calls[0][0].data;
+    expect(data.items.create).toEqual([{ description: "Idea personalizada", quantity: 4, unitPrice: 0 }]);
+    expect(data.originalMessage).toBe("Lamp shaped like a moon");
+    expect(data.requestId).toBe("request");
+    expect(mocks.tx.customer.create).not.toHaveBeenCalled();
   });
   it("creates and links a new customer inside the acceptance transaction", async () => {
     await updateQuoteStatus(statusForm());

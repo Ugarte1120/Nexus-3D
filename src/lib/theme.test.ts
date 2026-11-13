@@ -2,23 +2,47 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import { compile } from "tailwindcss";
 import { describe, expect, it } from "vitest";
-import { isPublicCatalogPath, normalizeThemePreference, resolveTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "./theme";
+import { CATALOG_THEME_STORAGE_KEY, catalogThemePreference, isPublicCatalogPath, normalizeThemePreference, resolveTheme, THEME_INIT_SCRIPT, THEME_STORAGE_KEY } from "./theme";
 
 describe("theme preferences", () => {
-  it("scopes automatic customer appearance to catalog routes only", () => {
+  it("scopes customer appearance to catalog routes only", () => {
     expect(isPublicCatalogPath("/productos")).toBe(true);
     expect(isPublicCatalogPath("/productos/pieza")).toBe(true);
     expect(isPublicCatalogPath("/productos-internos")).toBe(false);
     expect(isPublicCatalogPath("/catalogo")).toBe(false);
   });
-  it.each(["/productos", "/productos/pieza"])("follows the device on %s without overwriting administrator preference", pathname => {
+  it.each(["/productos", "/productos/pieza", "/productos/lista"])("defaults to light on %s independently of the device and administrator preference", pathname => {
     const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string> };
     runInNewContext(THEME_INIT_SCRIPT, {
-      localStorage: { getItem: () => "dark" },
-      window: { location: { pathname }, matchMedia: () => ({ matches: false }) },
+      localStorage: { getItem: (key: string) => key === THEME_STORAGE_KEY ? "dark" : null },
+      window: { location: { pathname }, matchMedia: () => ({ matches: true }) },
       document: { documentElement: root },
     });
-    expect(root.dataset.themePreference).toBe("system");
+    expect(root.dataset.themePreference).toBe("light");
+    expect(root.dataset.theme).toBe("light");
+  });
+  it.each(["light", "dark"])("restores the catalog choice %s before paint", preference => {
+    for (const pathname of ["/productos", "/productos/pieza", "/productos/lista"]) {
+      const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string> };
+      runInNewContext(THEME_INIT_SCRIPT, {
+        localStorage: { getItem: (key: string) => { expect(key).toBe(CATALOG_THEME_STORAGE_KEY); return preference; } },
+        window: { location: { pathname }, matchMedia: () => ({ matches: true }) },
+        document: { documentElement: root },
+      });
+      expect(root.dataset.theme).toBe(preference);
+    }
+  });
+  it("limits public appearance to explicit light or dark, defaulting to light", () => {
+    expect(catalogThemePreference("dark")).toBe("dark");
+    for (const value of [null, undefined, "light", "system", "invalid"]) expect(catalogThemePreference(value)).toBe("light");
+  });
+  it("defaults the catalog to light even if storage is blocked", () => {
+    const root = { dataset: {} as Record<string, string>, style: {} as Record<string, string> };
+    runInNewContext(THEME_INIT_SCRIPT, {
+      localStorage: { getItem: () => { throw new Error("Storage blocked"); } },
+      window: { location: { pathname: "/productos/lista" }, matchMedia: () => ({ matches: true }) },
+      document: { documentElement: root },
+    });
     expect(root.dataset.theme).toBe("light");
   });
   it("accepts explicit themes and safely falls back to the system", () => {

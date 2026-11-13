@@ -8,6 +8,7 @@ import { shortId } from "@/domain/operations/format";
 import { quoteLabels } from "@/domain/quotes/workflow";
 import { QuoteWorkspace } from "../_components/quote-workspace";
 import { BackLink } from "../../_components/back-link";
+import { RequestReferences } from "../_components/request-references";
 
 export const metadata = { title: "Detalle de cotización" };
 
@@ -27,6 +28,7 @@ export default async function QuoteDetailPage({ params }: { params: Promise<{ id
     <BackLink href="/cotizaciones">Volver a cotizaciones</BackLink>
     <header className="flex flex-wrap items-start justify-between gap-3"><div><p className="section-kicker">Propuesta comercial</p><h2 className="mt-1 text-2xl font-semibold sm:text-3xl">COT-{shortId(quote.id)}</h2><p className="mt-1 text-xs text-muted sm:text-sm">{quote.createdAt.toLocaleDateString("es-MX", { timeZone: "UTC" })} · {quote.status === "DRAFT" && quote.issuedAt ? "PDF listo · pendiente de envío" : quoteLabels[quote.status]}</p></div><FileText className="text-brand-700" size={26} /></header>
     {quote.originalMessage && <details className="surface-card px-4 sm:px-6"><summary className="flex min-h-14 cursor-pointer items-center justify-between gap-3 text-sm font-semibold">Indicaciones originales del cliente<span aria-hidden="true">⌄</span></summary><p className="mb-5 whitespace-pre-wrap break-words text-sm leading-7">{quote.originalMessage}</p></details>}
+    {quote.requestId && <RequestReferences requestId={quote.requestId} />}
     <QuoteWorkspace key={quote.id} quote={{
       id: quote.id, status: quote.status, revision: quote.revision, updatedAt: quote.updatedAt.toISOString(), currency: quote.business.currencyCode,
       contactName: quote.contactName ?? quote.customer?.name ?? "", contactEmail: quote.contactEmail ?? "", contactPhone: quote.contactPhone ?? "", validUntil: quote.validUntil?.toISOString().slice(0, 10) ?? "",

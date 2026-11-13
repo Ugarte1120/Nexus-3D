@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowUpRight, FileText, Inbox, Search } from "lucide-react";
+import { FileText, Inbox, Search } from "lucide-react";
 import { formatMoney, shortId } from "@/domain/operations/format";
 import { quoteInput } from "./action-form";
 import { inboxStatusLabels, isClosedQuote, restoreInboxFilter, type InboxTab } from "./quote-inbox-state";
@@ -52,7 +52,7 @@ export function QuoteInbox({ requests, quotes, currency }: { requests: Row[]; qu
           {/* eslint-disable-next-line @next/next/no-img-element */}
           {row.imageUrl ? <img src={row.imageUrl} alt="" className="size-11 shrink-0 rounded-xl bg-white object-contain" /> : <div className="grid size-11 shrink-0 place-items-center rounded-xl bg-canvas text-muted"><FileText size={20} /></div>}
           <div className="min-w-0"><p className="line-clamp-1 break-words text-sm">{row.product}</p><p className="mt-1 text-xs text-muted">{row.quantity} unidades{row.versionNumber ? ` · Versión ${row.versionNumber}` : ""}{row.orderId ? " · Pedido creado" : ""}</p></div>
-        </div><div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3"><p className="font-bold">{row.total !== undefined ? formatMoney(row.total, currency) : "Por cotizar"}</p><span className="inline-flex items-center gap-1 text-xs font-semibold text-brand-700">Ver detalle<ArrowUpRight size={16} /></span></div>
+        </div><div className="mt-3 border-t border-line pt-3"><p className="font-bold">{row.total !== undefined ? formatMoney(row.total, currency) : "Por cotizar"}</p></div>
       </Link>)}</div> : <div className="surface-card px-6 py-14 text-center"><Inbox className="mx-auto text-muted" size={30} /><h3 className="mt-4 font-semibold">{query || status ? "No hay coincidencias" : tab === "requests" ? "Aún no hay solicitudes" : tab === "closed" ? "Aún no hay cotizaciones cerradas" : "Aún no hay cotizaciones activas"}</h3><p className="mt-2 text-sm text-muted">{query || status ? "Prueba con otra búsqueda o cambia los filtros." : tab === "closed" ? "Las cotizaciones aceptadas, rechazadas y vencidas aparecerán aquí." : "Las nuevas oportunidades aparecerán aquí."}</p></div>}
     </div>
     {rows.length > limit && <button type="button" onClick={() => filter(tab, query, status, limit + 12)} className="min-h-12 w-full rounded-xl border border-line bg-surface text-sm font-semibold">Mostrar más · {rows.length - limit} restantes</button>}

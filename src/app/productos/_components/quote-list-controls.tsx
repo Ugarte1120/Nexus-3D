@@ -7,7 +7,7 @@ import { addToList, useQuoteList, type ListProduct } from "./quote-list-store";
 
 export function QuoteListLink() {
   const items = useQuoteList();
-  return <Link href="/productos/lista" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-50 px-3 text-xs font-semibold text-brand-800 sm:text-sm"><ClipboardList aria-hidden="true" className="size-4" /><span>Mi lista<span className="sr-only"> de cotización</span> ({items.length})</span></Link>;
+  return <Link href="/productos/lista" aria-label={`Mi lista de cotización (${items.length})`} className="inline-flex min-h-11 items-center gap-2 rounded-full bg-brand-50 px-3 text-xs font-semibold text-brand-800 sm:text-sm"><ClipboardList aria-hidden="true" className="size-4" /><span aria-hidden="true">({items.length})</span></Link>;
 }
 
 export function AddToQuoteList({ product }: { product: ListProduct }) {

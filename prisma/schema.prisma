@@ -516,6 +516,8 @@ model QuoteRequest {
   email      String?            @db.VarChar(200)
   phone      String?            @db.VarChar(40)
   message    String?
+  ideaQuantity Int?
+  references QuoteRequestReference[]
   createdAt  DateTime           @default(now()) @db.Timestamptz(3)
   updatedAt  DateTime           @updatedAt @db.Timestamptz(3)
   business   Business           @relation(fields: [businessId], references: [id], onDelete: Cascade)
@@ -524,6 +526,17 @@ model QuoteRequest {
 
   @@index([businessId, status, createdAt])
   @@map("quote_requests")
+}
+
+model QuoteRequestReference {
+  id          String       @id @default(uuid()) @db.Uuid
+  requestId   String       @db.Uuid
+  storagePath String       @unique @db.VarChar(500)
+  position    Int
+  request     QuoteRequest @relation(fields: [requestId], references: [id], onDelete: Cascade)
+
+  @@unique([requestId, position])
+  @@map("quote_request_references")
 }
 
 model QuoteRequestItem {

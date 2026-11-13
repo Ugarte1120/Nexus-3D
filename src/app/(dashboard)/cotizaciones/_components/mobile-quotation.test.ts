@@ -41,6 +41,48 @@ describe("mobile quotation presentation", () => {
     expect(html).toContain("safe-area-inset-bottom");
   });
 
+  it("shows product fields without accordions and exposes distinct section destinations", () => {
+    const html = workspace();
+    expect(html).not.toContain("<details");
+    expect(html).not.toContain("<summary");
+    expect(html).not.toContain("Abre un producto");
+    expect(html).toContain("Editar productos");
+    expect(html).toContain("Editar comentarios para el cliente");
+    for (const section of ["products", "comments"]) {
+      const id = html.match(new RegExp(`id="([^"]+-${section})"`))?.[1];
+      expect(id).toBeDefined();
+      expect(html).toContain(`aria-controls="${id}"`);
+    }
+    expect(html).toContain("Se incluye en el PDF");
+    expect(html).toContain("Escribe aquí los comentarios para el cliente");
+    expect(html).toMatch(/name="notes"[^>]*rows="6"/);
+  });
+
+  it("preserves card navigation without the redundant detail call to action", () => {
+    const html = renderToStaticMarkup(createElement(QuoteInbox, { quotes: [{ id: "quote", name: "Client", contact: "", product: "Product", quantity: 1, date: "12/11/2026", imageUrl: null, status: "DRAFT", total: 100 }], requests: [], currency: "MXN" }));
+    expect(html).toContain('href="/cotizaciones/quote"');
+    expect(html).not.toContain("Ver detalle");
+  });
+
+  it("offers adding products with independent quantities when creating internally", () => {
+    const html = renderToStaticMarkup(createElement(NewQuote, { customers: [], products: [{ id: "first", name: "First" }, { id: "second", name: "Second" }] }));
+    expect(html).toContain("Productos a cotizar");
+    expect(html).toContain("Agregar producto");
+    expect(html).toContain('name="productId"');
+    expect(html).toContain('name="quantity"');
+    expect(html).toContain("Hasta 30 productos distintos");
+    expect(html).toContain('aria-label="Quitar producto 1" disabled');
+    const addButton = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(match => match[0].includes("Agregar producto"))?.[0];
+    expect(addButton).toBeDefined();
+    expect(addButton).not.toContain('disabled=""');
+  });
+
+  it("disables adding when every catalog product is already selected", () => {
+    const html = renderToStaticMarkup(createElement(NewQuote, { customers: [], products: [{ id: "only", name: "Only product" }] }));
+    const addButton = [...html.matchAll(/<button\b[^>]*>[\s\S]*?<\/button>/g)].find(match => match[0].includes("Agregar producto"))?.[0];
+    expect(addButton).toContain('disabled=""');
+  });
+
   it("renders issued quotes as readable data instead of disabled editing controls", () => {
     const html = workspace({ issued: true, status: "SENT" });
     expect(html).not.toContain('name="contactName"');

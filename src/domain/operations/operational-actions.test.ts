@@ -24,6 +24,7 @@ vi.mock("@/lib/auth/require-authenticated-user", () => ({ requireAuthenticatedUs
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { addPayment } from "@/app/(dashboard)/finanzas/actions";
+import { submitPayment } from "@/app/(dashboard)/finanzas/payment-action";
 import { createProductionJob, updateProductionStatus } from "@/app/(dashboard)/produccion/actions";
 import { addInventoryMovement } from "@/app/(dashboard)/inventario/actions";
 import { updateOrderStatus } from "@/app/(dashboard)/pedidos/actions";
@@ -69,6 +70,10 @@ beforeEach(() => {
 });
 
 describe("serialized, idempotent payments", () => {
+  it("returns overpayment feedback to the form without inserting a payment", async () => {
+    await expect(submitPayment({}, paymentForm({ amount: "101" }))).resolves.toEqual({ status: "error", message: "El cobro supera el saldo pendiente del pedido." });
+    expect(mocks.tx.payment.create).not.toHaveBeenCalled();
+  });
   it("does not mutate if the business lock cannot find the business", async () => {
     mocks.tx.$queryRaw.mockResolvedValue([]);
     await expect(addPayment(paymentForm())).rejects.toThrow("Business not found");

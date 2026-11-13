@@ -3,7 +3,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { MAX_REQUEST_ITEMS, parseRequestItems } from "@/domain/quotes/request-items";
 
-export type ListProduct = { id: string; name: string; slug: string };
+export type ListProduct = { id: string; name: string; slug: string; image?: { url: string; alt: string } | null };
 export type ListItem = ListProduct & { quantity: number; message: string };
 const key = "nexus:quote-list:v1";
 const eventName = "nexus:quote-list-change";
@@ -16,7 +16,7 @@ export function readList(raw: string): ListItem[] {
     if (Array.isArray(items) && !items.length) return [];
     const validated = parseRequestItems(items.map((item: ListItem) => ({ ...item, productId: item.id })));
     if (items.some((item: ListItem) => typeof item.name !== "string" || item.name.length > 240 || typeof item.slug !== "string" || item.slug.length > 240)) return [];
-    return items.map((item: ListItem, index: number) => ({ id: item.id, name: item.name, slug: item.slug, quantity: validated[index].quantity, message: typeof item.message === "string" ? item.message : "" }));
+    return items.map((item: ListItem, index: number) => ({ id: item.id, name: item.name, slug: item.slug, ...(item.image && typeof item.image.url === "string" && typeof item.image.alt === "string" && item.image.url.length <= 4096 && item.image.alt.length <= 500 ? { image: { url: item.image.url, alt: item.image.alt } } : {}), quantity: validated[index].quantity, message: typeof item.message === "string" ? item.message : "" }));
   } catch { return []; }
 }
 
