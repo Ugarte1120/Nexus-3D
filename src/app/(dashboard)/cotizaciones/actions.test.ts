@@ -75,6 +75,11 @@ describe("internal multi-product quote creation", () => {
     await createQuote(creationForm([{ productId: "product", quantity: "3" }]));
     expect(mocks.tx.quote.create.mock.calls[0][0].data.items.create).toEqual([expect.objectContaining({ productId: "product", quantity: 3 })]);
   });
+  it("uses the manual catalog price in new quote snapshots", async () => {
+    mocks.tx.product.findFirst.mockResolvedValue({ id: "product", name: "Custom", suggestedPrice: new Prisma.Decimal(10), manualPrice: new Prisma.Decimal(25), images: [] });
+    await createQuote(creationForm([{ productId: "product", quantity: "1" }]));
+    expect(mocks.tx.quote.create.mock.calls[0][0].data.items.create).toEqual([expect.objectContaining({ unitPrice: new Prisma.Decimal(25) })]);
+  });
 
   it.each(["0", "-1", "1.5", "1000001", "", "invalid"])("rejects invalid quantities (%s) without writing a quote", async quantity => {
     await expect(createQuote(creationForm([{ productId: "first", quantity }]))).rejects.toThrow("cantidad");

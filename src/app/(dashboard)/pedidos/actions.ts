@@ -29,7 +29,7 @@ export async function createOrder(formData: FormData) {
           productId: product.id,
           description: product.name,
           quantity: formNumber(formData, "quantity", { integer: true, positive: true }),
-          unitPrice: product.suggestedPrice,
+          unitPrice: product.manualPrice ?? product.suggestedPrice,
         },
       },
     },

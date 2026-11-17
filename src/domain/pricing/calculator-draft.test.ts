@@ -11,6 +11,16 @@ const data: CalculatorData = {
 const input: EstimateInput = { ...defaultCalculatorInput(data), materials: [{ materialId: "pla", quantity: "120" }, { materialId: "pla", quantity: "80" }, { materialId: "paint", quantity: "2" }], machineMinutes: "120", laborMinutes: "15", additionalCost: "1.50", failureRatePercent: "12.50", commissionPercent: "3.50", marginPercent: "35" };
 
 describe("calculator continuity", () => {
+  it("preserves the selected time unit and manual price through storage and product transfer", () => {
+    const customized: EstimateInput = { ...input, machineMinutes: "90", machineTimeUnit: "hours", manualPrice: "149.50" };
+    const restored = parseCalculatorDraft(serializeCalculatorDraft(customized, data), data)!;
+    expect(restored).toEqual(customized);
+    expect(calculatorProductValues(restored, data)).toMatchObject({ machineMinutes: 90, machineTimeUnit: "hours", manualPrice: "149.50" });
+    expect(estimatePrice(data, customized)).toEqual(estimatePrice(data, { ...customized, manualPrice: "" }));
+  });
+  it.each(["0", "-1", "NaN", "1.234", "10000000000"])("rejects invalid manual product prices: %s", manualPrice => {
+    expect(calculatorProductValues({ ...input, manualPrice }, data)).toBeNull();
+  });
   it("scopes browser drafts to both business and account", () => {
     expect(calculatorStorageKey("shop", "one")).not.toBe(calculatorStorageKey("shop", "two"));
     expect(calculatorStorageKey("shop", "one")).not.toBe(calculatorStorageKey("other", "one"));

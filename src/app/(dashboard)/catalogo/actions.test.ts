@@ -42,6 +42,21 @@ beforeEach(() => {
 });
 
 describe("reference-only atomic product saves", () => {
+  it("stores manual and suggested prices separately with the chosen time unit", async () => {
+    const form = data(); form.set("manualPrice", "149.50"); form.set("machineTimeUnit", "hours"); form.set("machineMinutes", "90");
+    expect(await saveProduct({}, form)).toMatchObject({ status: "success" });
+    expect(mocks.product.create.mock.calls[0][0].data).toMatchObject({ machineMinutes: 90, machineTimeUnit: "hours", manualPrice: "149.50", suggestedPrice: "3.58" });
+  });
+  it("clears an existing manual price when returning to suggested pricing", async () => {
+    const form = data(); form.set("productId", "product"); form.set("manualPrice", "");
+    expect(await saveProduct({}, form)).toMatchObject({ status: "success" });
+    expect(mocks.product.update.mock.calls[0][0].data.manualPrice).toBeNull();
+  });
+  it.each(["-1", "0", "1.234", "NaN", "10000000000"])("rejects invalid manual prices on the server: %s", async value => {
+    const form = data(); form.set("manualPrice", value);
+    expect(await saveProduct({}, form)).toMatchObject({ status: "error" });
+    expect(mocks.product.create).not.toHaveBeenCalled();
+  });
   it("rejects missing or foreign categories inside the business transaction", async () => {
     mocks.productCategory.findFirst.mockResolvedValue(null);
     expect(await saveProduct({}, data())).toMatchObject({ status: "error", message: expect.stringContaining("categoría activa") });

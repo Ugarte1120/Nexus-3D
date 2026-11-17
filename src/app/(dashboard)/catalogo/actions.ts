@@ -10,6 +10,7 @@ import { toStoredMaterialQuantity } from "@/domain/catalog/material-quantity";
 import { readyImageUploads, attachImageUploads, validateUploadIds, ProductImageUploadError } from "@/lib/catalog/product-image-uploads";
 import { formId, formNumber, formText, optionalFormId, optionalFormText } from "@/domain/operations/form-values";
 import { calculatePrice } from "@/domain/pricing/calculate-price";
+import { isMachineTimeUnit, parseManualPrice } from "@/domain/pricing/price-selection";
 import { requireAdministrator, requireAuthenticatedUser } from "@/lib/auth/require-authenticated-user";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -88,6 +89,11 @@ export async function saveProduct(
     });
 
     const machineMinutes = formNumber(formData, "machineMinutes", { integer: true });
+    const machineTimeUnit = formData.get("machineTimeUnit") ?? "minutes";
+    if (!isMachineTimeUnit(machineTimeUnit) || machineMinutes > 2_147_483_647) throw new Error("Invalid print time");
+    const manualPriceValue = formData.get("manualPrice");
+    if (manualPriceValue !== null && typeof manualPriceValue !== "string") throw new Error("Invalid manual price");
+    const manualPriceCents = parseManualPrice(manualPriceValue ?? "");
     const laborMinutes = formNumber(formData, "laborMinutes", { integer: true });
     const additionalCost = formNumber(formData, "additionalCost");
     const failureRate = formNumber(formData, "failureRatePercent");
@@ -121,6 +127,8 @@ export async function saveProduct(
       publicDescription,
       machineMinutes,
       laborMinutes,
+      machineTimeUnit,
+      manualPrice: manualPriceCents === null ? null : (manualPriceCents / 100).toFixed(2),
       additionalCost: additionalCost.toString(),
       failureRateBasisPoints: Math.round(failureRate * 100),
       commissionBasisPoints: Math.round(commission * 100),

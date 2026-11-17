@@ -56,7 +56,7 @@ export default async function CatalogPage() {
                 <h3 title={product.name} className="mt-1 line-clamp-2 h-10 break-words text-base font-semibold leading-5">{product.name}</h3>
                 <p className="mt-1 line-clamp-2 h-10 break-words text-sm leading-5 text-muted">{product.publicDescription || "Agrega una descripción pública para poder publicarlo."}</p>
                 <div className="mt-auto pt-3">
-                  <p className="break-words text-lg font-bold text-brand-800">Desde {formatMoney(product.suggestedPrice.toString(), business.currencyCode)}</p>
+                  <p className="break-words text-lg font-bold text-brand-800">Desde {formatMoney((product.manualPrice ?? product.suggestedPrice).toString(), business.currencyCode)}{product.manualPrice !== null && <span className="ml-2 text-xs font-normal text-muted">Manual</span>}</p>
                   <p className="mt-1 text-xs leading-5 text-muted">{product.materials.length} material(es) · {product.machineMinutes} min de impresión</p>
                   <div className="mt-3 grid grid-cols-3 gap-2">
                     <Link href={`/catalogo/${product.id}/editar`} className="flex min-h-10 items-center justify-center rounded-lg border border-line px-2 py-2 text-center text-xs font-semibold text-brand-800">Editar</Link>

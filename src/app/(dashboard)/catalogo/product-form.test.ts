@@ -62,6 +62,25 @@ const complete: ProductFormInitialValues = {
 };
 
 describe("guided product editor presentation", () => {
+  it("aligns production controls in shared rows without restoring the removed helper", () => {
+    for (const machineTimeUnit of ["minutes", "hours"] as const) {
+      const html = render(0, { ...complete, machineTimeUnit });
+      expect(html.match(/md:row-span-3 md:grid md:grid-rows-subgrid/g)).toHaveLength(3);
+      expect(html).toContain("md:grid-cols-3 md:gap-y-0");
+      expect(html).not.toContain("Tiempo por unidad. Usa 0 si no aplica.");
+    }
+  });
+  it("restores hours and a custom price with a warning and separate suggested breakdown", () => {
+    const html = render(0, { ...complete, machineMinutes: 90, machineTimeUnit: "hours", manualPrice: "149.50" });
+    expect(html).toContain('<option value="hours" selected="">Horas</option>');
+    expect(html).toContain('name="machineMinutes" value="90"');
+    expect(html).toContain('name="manualPrice" value="149.50"');
+    expect(html).toContain("puede no coincidir al 100 %");
+    expect(html).toContain("Restablecer precio sugerido");
+    expect(html).toContain("Precio público desde (manual)");
+    expect(html).toContain("$149.50");
+    expect(html).toContain("Vista previa del precio sugerido");
+  });
   it("starts with product information open while leaving production and price available on demand", () => {
     const html = render();
     expect(html).toMatch(/<details id="informacion-producto" open=""/);
@@ -113,7 +132,7 @@ describe("guided product editor presentation", () => {
     expect(html).toContain("2 de 5 fotos");
     expect(html).toContain("Puedes guardar el borrador. Para publicar, agrega una descripción pública");
     expect(html).toContain("Agregar descripción pública");
-    expect(html.match(/aria-describedby=/g)).toHaveLength(2);
+    expect(html.match(/<button[^>]*aria-describedby=/g)).toHaveLength(2);
     expect(html).not.toMatch(/<button type="submit"[^>]*\sdisabled=""/);
     expect(html).toContain("$19.02");
   });

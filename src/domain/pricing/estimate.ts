@@ -1,5 +1,6 @@
 import { toStoredMaterialQuantity, type MaterialUnit } from "@/domain/catalog/material-quantity";
 import { calculatePrice, type PriceBreakdown } from "./calculate-price";
+import type { MachineTimeUnit } from "./price-selection";
 
 export type CalculatorData = {
   business: { currencyCode: string; electricityRate: number; laborHourlyCost: number; defaultMarginPercent: number };
@@ -16,6 +17,8 @@ export type EstimateInput = {
   failureRatePercent: string;
   commissionPercent: string;
   marginPercent: string;
+  machineTimeUnit?: MachineTimeUnit;
+  manualPrice?: string;
 };
 
 type EstimateResult =

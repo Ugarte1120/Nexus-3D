@@ -50,7 +50,7 @@ export async function createQuote(formData: FormData) {
     for (const { productId, quantity } of requestedItems) {
       const product = await tx.product.findFirst({ where: { id: productId, businessId: business.id, isActive: true }, include: { images: { orderBy: [{ position: "asc" }, { id: "asc" }], take: 1 } } });
       if (!product) throw new QuoteWorkflowError("Uno de los productos ya no está disponible. Revisa la selección.");
-      items.push({ productId: product.id, description: product.name, quantity, unitPrice: product.suggestedPrice, imagePath: product.images[0]?.storagePath, imageUrl: product.images[0]?.publicUrl });
+      items.push({ productId: product.id, description: product.name, quantity, unitPrice: product.manualPrice ?? product.suggestedPrice, imagePath: product.images[0]?.storagePath, imageUrl: product.images[0]?.publicUrl });
     }
     const customerId = optionalFormText(formData, "customerId", 80);
     const customer = customerId ? await tx.customer.findFirst({ where: { id: customerId, businessId: business.id } }) : null;
@@ -237,7 +237,7 @@ export async function convertQuoteRequest(formData: FormData) {
             productId: item.product.id,
             description: item.product.name,
             quantity: item.quantity,
-            unitPrice: item.product.suggestedPrice,
+            unitPrice: item.product.manualPrice ?? item.product.suggestedPrice,
             imagePath: item.product.images[0]?.storagePath,
             imageUrl: item.product.images[0]?.publicUrl,
           })),

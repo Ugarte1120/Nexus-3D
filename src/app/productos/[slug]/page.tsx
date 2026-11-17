@@ -25,7 +25,7 @@ export default async function PublicProductPage({ params }: { params: Promise<{ 
   const { slug } = await params;
   const [business, product] = await Promise.all([getPrimaryBusiness(), getProduct(slug)]);
   if (!business || !product) notFound();
-  const price = formatMoney(product.suggestedPrice.toString(), business.currencyCode);
+  const price = formatMoney((product.manualPrice ?? product.suggestedPrice).toString(), business.currencyCode);
 
   return <main className="min-h-screen bg-canvas pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-12">
     <CatalogHeader showBack />

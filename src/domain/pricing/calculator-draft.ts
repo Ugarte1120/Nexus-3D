@@ -1,5 +1,6 @@
 import { toStoredMaterialQuantity } from "@/domain/catalog/material-quantity";
 import { estimatePrice, type CalculatorData, type EstimateInput } from "./estimate";
+import { isMachineTimeUnit, parseManualPrice } from "./price-selection";
 
 const fields = ["printerId", "machineMinutes", "laborMinutes", "additionalCost", "failureRatePercent", "commissionPercent", "marginPercent"] as const;
 
@@ -20,6 +21,8 @@ export function parseCalculatorDraft(raw: string, data: CalculatorData): Estimat
     const draft = JSON.parse(raw);
     if (draft?.version !== 1 || !draft.input || !draft.units) return null;
     const input = draft.input;
+    if (input.machineTimeUnit !== undefined && !isMachineTimeUnit(input.machineTimeUnit)) return null;
+    if (input.manualPrice !== undefined && (typeof input.manualPrice !== "string" || input.manualPrice.length > 100)) return null;
     if (fields.some(field => typeof input[field] !== "string" || input[field].length > 100)) return null;
     if (!data.printers.some(item => item.id === input.printerId)) return null;
     if (!Array.isArray(input.materials) || !input.materials.length || input.materials.length > 100) return null;
@@ -30,11 +33,15 @@ export function parseCalculatorDraft(raw: string, data: CalculatorData): Estimat
       if (!material || draft.units[row.materialId] !== material.unit) return null;
       materials.push({ materialId: row.materialId, quantity: row.quantity });
     }
-    return { ...Object.fromEntries(fields.map(field => [field, input[field]])) as Omit<EstimateInput, "materials">, materials };
+    return { ...Object.fromEntries(fields.map(field => [field, input[field]])) as Omit<EstimateInput, "materials">, materials,
+      ...(input.machineTimeUnit !== undefined ? { machineTimeUnit: input.machineTimeUnit } : {}),
+      ...(input.manualPrice !== undefined ? { manualPrice: input.manualPrice } : {}),
+    };
   } catch { return null; }
 }
 
 export function calculatorProductValues(input: EstimateInput, data: CalculatorData) {
+  try { parseManualPrice(input.manualPrice ?? ""); } catch { return null; }
   if (estimatePrice(data, input).status !== "ready") return null;
   if (![input.machineMinutes, input.laborMinutes].every(value => Number.isSafeInteger(Number(value)))) return null;
   const fitsStep = (value: string, scale: number) => Math.abs(Number(value) * scale - Math.round(Number(value) * scale)) < 0.0000001;
@@ -45,6 +52,7 @@ export function calculatorProductValues(input: EstimateInput, data: CalculatorDa
   return {
     name: "", category: "", description: "", publicDescription: "", printerId: input.printerId,
     machineMinutes: Number(input.machineMinutes), laborMinutes: Number(input.laborMinutes),
+    machineTimeUnit: input.machineTimeUnit ?? "minutes", manualPrice: input.manualPrice ?? "",
     additionalCost: Number(input.additionalCost), failureRatePercent: Number(input.failureRatePercent),
     commissionPercent: Number(input.commissionPercent), marginPercent: Number(input.marginPercent),
     materials: [...quantities].map(([materialId, quantity]) => ({ materialId, quantity: toStoredMaterialQuantity(quantity, data.materials.find(item => item.id === materialId)!.unit) })),

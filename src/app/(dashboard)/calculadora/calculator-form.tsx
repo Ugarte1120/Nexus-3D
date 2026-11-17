@@ -7,6 +7,9 @@ import { formatMoney } from "@/domain/operations/format";
 import { estimatePrice, type CalculatorData, type EstimateInput } from "@/domain/pricing/estimate";
 import { calculatorProductValues, serializeCalculatorDraft } from "@/domain/pricing/calculator-draft";
 import { useCalculatorDraft } from "./use-calculator-draft";
+import { MachineTimeField } from "../_components/machine-time-field";
+import { ManualPriceField } from "../_components/manual-price-field";
+import { parseManualPrice } from "@/domain/pricing/price-selection";
 
 const field = "mt-2 h-11 w-full rounded-xl border border-line bg-surface px-3 text-sm transition focus:border-brand-500";
 const units = { GRAM: "g", KILOGRAM: "g", MILLILITER: "ml", UNIT: "unidades" };
@@ -19,6 +22,10 @@ export function CalculatorForm({ storageKey, ...data }: CalculatorData & { stora
   const settings = draft.input;
   const rows = settings.materials;
   const result = estimatePrice(data, settings);
+  let manualPriceCents: number | null = null;
+  let priceError = "";
+  try { manualPriceCents = parseManualPrice(settings.manualPrice ?? ""); } catch { priceError = "Usa un precio mayor que cero, con hasta dos decimales y menor a 10 000 millones."; }
+  const sellingPriceCents = manualPriceCents ?? (result.status === "ready" ? result.breakdown.suggestedPriceCents : null);
   const money = (cents: number) => formatMoney(cents / 100, data.business.currencyCode);
   function updateSetting(name: keyof Settings, value: string) {
     draft.update({ ...settings, [name]: value });
@@ -29,14 +36,14 @@ export function CalculatorForm({ storageKey, ...data }: CalculatorData & { stora
     setTransferError("");
   }
   function createProduct() {
+    if (priceError) { setTransferError(priceError); return; }
     if (!calculatorProductValues(settings, data)) { setTransferError("Para crear un producto, usa minutos enteros, cantidades de hasta tres decimales e importes y porcentajes de hasta dos decimales."); return; }
     try {
       sessionStorage.setItem(`${storageKey}:product`, serializeCalculatorDraft(settings, data));
       router.push("/catalogo/nuevo?desde=calculadora");
     } catch { setTransferError("No se pudo transferir el cálculo. Permite el almacenamiento del navegador e inténtalo de nuevo."); }
   }
-  const numericFields: Array<{ name: Exclude<keyof Settings, "printerId">; label: string; step: string; min?: string; max?: string }> = [
-    { name: "machineMinutes", label: "Tiempo de impresión (minutos)", step: "1", min: "1" },
+  const numericFields: Array<{ name: Exclude<keyof Settings, "printerId" | "machineTimeUnit" | "manualPrice">; label: string; step: string; min?: string; max?: string }> = [
     { name: "laborMinutes", label: "Trabajo manual (minutos)", step: "1" },
     { name: "additionalCost", label: `Costos adicionales (${data.business.currencyCode})`, step: "0.01" },
     { name: "failureRatePercent", label: "Reserva por fallos (%)", step: "0.01", max: "99.99" },
@@ -45,7 +52,7 @@ export function CalculatorForm({ storageKey, ...data }: CalculatorData & { stora
   ];
   return <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,380px)]">
     <div className="sticky top-[4.25rem] z-20 -mx-1 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface/95 px-4 py-3 shadow-sm backdrop-blur-xl xl:hidden">
-      <div><p className="text-xs text-muted">Precio sugerido por unidad</p><p className="mt-1 text-xl font-bold text-brand-800">{result.status === "ready" ? money(result.breakdown.suggestedPriceCents) : "Completa los datos"}</p></div>
+      <div><p className="text-xs text-muted">{settings.manualPrice ? "Precio personalizado por unidad" : "Precio sugerido por unidad"}</p><p className="mt-1 text-xl font-bold text-brand-800">{!priceError && sellingPriceCents !== null ? money(sellingPriceCents) : "Completa los datos"}</p></div>
       <a href="#resultado-calculo" className="inline-flex min-h-11 items-center rounded-xl bg-brand-50 px-3 text-xs font-semibold text-brand-800">Ver desglose ↓</a>
     </div>
     <form onSubmit={event => event.preventDefault()} className="space-y-6" onInvalidCapture={event => { const details = (event.target as HTMLElement).closest("details"); if (details) details.open = true; }}>
@@ -66,6 +73,7 @@ export function CalculatorForm({ storageKey, ...data }: CalculatorData & { stora
       <section className="surface-card space-y-5 p-6">
         <div><h2 className="section-title">Impresión y rentabilidad</h2><p className="mt-2 text-sm leading-6 text-muted">Se aplican los costos de máquina, electricidad y trabajo configurados en tu taller. El margen es un porcentaje del precio final, no un recargo sobre el costo.</p></div>
         <label className="block text-sm font-semibold">Impresora<select value={settings.printerId} onChange={event => updateSetting("printerId", event.target.value)} className={field}>{data.printers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+        <MachineTimeField minutes={settings.machineMinutes} unit={settings.machineTimeUnit ?? "minutes"} min={1} className={field} onChange={(machineMinutes, machineTimeUnit) => { draft.update({ ...settings, machineMinutes, machineTimeUnit }); setTransferError(""); }} />
         <div className="grid gap-5 sm:grid-cols-2">{numericFields.filter(item => ["machineMinutes", "laborMinutes", "marginPercent"].includes(item.name)).map(item => <label key={item.name} className="text-sm font-semibold">{item.label}<input type="number" inputMode={item.step === "1" ? "numeric" : "decimal"} min={item.min ?? "0"} max={item.max} step={item.step} value={settings[item.name]} onChange={event => updateSetting(item.name, event.target.value)} className={field} /></label>)}</div>
         <details className="rounded-xl border border-line p-4"><summary className="cursor-pointer text-sm font-semibold text-brand-800">Ajustes avanzados de costo</summary><p className="mt-2 text-xs leading-5 text-muted">Costos adicionales, reserva por fallos y comisión. Se aplican también cuando esta sección está cerrada.</p><div className="mt-4 grid gap-5 sm:grid-cols-2">{numericFields.filter(item => !["machineMinutes", "laborMinutes", "marginPercent"].includes(item.name)).map(item => <label key={item.name} className="text-sm font-semibold">{item.label}<input type="number" inputMode="decimal" min="0" max={item.max} step={item.step} value={settings[item.name]} onChange={event => updateSetting(item.name, event.target.value)} className={field} /></label>)}</div></details>
         <button type="button" onClick={() => { draft.clear(); setTransferError(""); }} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-line px-4 text-sm font-semibold text-brand-800 hover:bg-brand-50"><RotateCcw aria-hidden="true" className="size-4" />Limpiar cálculo</button>
@@ -78,6 +86,8 @@ export function CalculatorForm({ storageKey, ...data }: CalculatorData & { stora
         {result.status === "ready" ? <>
           <p className="text-3xl font-bold tracking-tight text-brand-800">{money(result.breakdown.suggestedPriceCents)}</p>
           <p className="mt-2 text-xs text-muted">Moneda: {data.business.currencyCode}</p>
+          <ManualPriceField value={settings.manualPrice ?? ""} onChange={value => updateSetting("manualPrice", value)} currency={data.business.currencyCode} className={field} disabled={!draft.ready} />
+          {priceError ? <p role="alert" className="mt-3 text-sm text-red-700">{priceError}</p> : manualPriceCents !== null && <p className="mt-3 text-sm font-semibold">Precio de venta: {money(manualPriceCents)}</p>}
           <dl className="mt-6 space-y-3">{([
             ["Materiales", result.breakdown.materialCostCents], ["Máquina", result.breakdown.machineCostCents],
             ["Electricidad", result.breakdown.electricityCostCents], ["Trabajo manual", result.breakdown.laborCostCents],

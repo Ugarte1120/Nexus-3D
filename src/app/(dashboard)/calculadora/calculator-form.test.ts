@@ -29,6 +29,22 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("calculator product handoff", () => {
+  it("transfers manual price and the hours preference without replacing the calculation", () => {
+    mocks.input = { ...mocks.input!, machineTimeUnit: "hours", machineMinutes: "90", manualPrice: "149.50" };
+    click("Crear producto con este cálculo");
+    expect(parseCalculatorDraft(storage.setItem.mock.calls[0][1], data)).toMatchObject({ machineTimeUnit: "hours", machineMinutes: "90", manualPrice: "149.50" });
+    const html = renderToStaticMarkup(createElement(CalculatorForm, { ...data, storageKey: "account" }));
+    expect(html).toContain("puede no coincidir al 100 %");
+    expect(html).toContain("Restablecer precio sugerido");
+    expect(html).toContain("$149.50");
+  });
+  it("blocks transfer with an invalid manual price", () => {
+    mocks.input!.manualPrice = "0";
+    click("Crear producto con este cálculo");
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(mocks.push).not.toHaveBeenCalled();
+    expect(mocks.error).toHaveBeenCalledWith(expect.stringContaining("precio mayor que cero"));
+  });
   it("stores the current snapshot before opening an unsaved product", () => {
     click("Crear producto con este cálculo");
     expect(storage.setItem).toHaveBeenCalledWith("account:product", expect.any(String));

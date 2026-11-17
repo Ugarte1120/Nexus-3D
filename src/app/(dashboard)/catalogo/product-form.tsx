@@ -19,6 +19,9 @@ import { MAX_PRODUCT_IMAGES, PRODUCT_IMAGE_STAGING_BUCKET } from "@/domain/catal
 import { appendProductImages } from "@/domain/catalog/image-selection";
 import { submitProductWithImages, type ProductImageBatch } from "@/lib/catalog/product-submission";
 import { productFormGuidance } from "@/domain/catalog/product-form-guidance";
+import { MachineTimeField } from "../_components/machine-time-field";
+import { ManualPriceField } from "../_components/manual-price-field";
+import { parseManualPrice, type MachineTimeUnit } from "@/domain/pricing/price-selection";
 
 type MaterialOption = {
   id: string;
@@ -42,6 +45,8 @@ export type ProductFormInitialValues = {
   publicDescription: string;
   printerId: string;
   machineMinutes: number;
+  machineTimeUnit?: MachineTimeUnit;
+  manualPrice?: string;
   laborMinutes: number;
   additionalCost: number;
   failureRatePercent: number;
@@ -165,6 +170,8 @@ export function ProductForm({ business, initialValues, materials, printers, cate
   );
   const [printerId, setPrinterId] = useState(defaults.printerId);
   const [machineMinutes, setMachineMinutes] = useState<NumericInputValue>(defaults.machineMinutes);
+  const [machineTimeUnit, setMachineTimeUnit] = useState<MachineTimeUnit>(initialValues?.machineTimeUnit ?? "minutes");
+  const [manualPrice, setManualPrice] = useState(initialValues?.manualPrice ?? "");
   const [laborMinutes, setLaborMinutes] = useState<NumericInputValue>(defaults.laborMinutes);
   const [additionalCost, setAdditionalCost] = useState<NumericInputValue>(defaults.additionalCost);
   const [failureRate, setFailureRate] = useState<NumericInputValue>(defaults.failureRatePercent);
@@ -218,6 +225,8 @@ export function ProductForm({ business, initialValues, materials, printers, cate
   const availableCategories = categories.filter(category => category.isActive || category.name === defaults.category);
   const guide = productFormGuidance({ ...information, categoryNames: availableCategories.map(category => category.name), rows, materialIds: materials.map(material => material.id), printerId, printerIds: printers.map(printer => printer.id), machineMinutes, laborMinutes, additionalCost, failureRate, commission, margin });
   const displayPreview = guide.priceReady ? preview : null;
+  let publicPriceCents: number | null = displayPreview?.suggestedPriceCents ?? null;
+  try { publicPriceCents = parseManualPrice(manualPrice) ?? publicPriceCents; } catch { publicPriceCents = null; }
   const saveHelp = pending ? "Espera a que termine el guardado y la carga de imágenes."
     : !hasProductionInputs || !availableCategories.length ? "Completa los recursos faltantes antes de guardar."
       : guide.next ? `Revisa ${guide.next.label.toLowerCase()}: ${guide.next.missing.join(", ")}.`
@@ -313,10 +322,10 @@ export function ProductForm({ business, initialValues, materials, printers, cate
             const selected = materials.find((material) => material.id === row.materialId);
             return <div key={index} className="grid gap-3 rounded-xl border border-line bg-canvas p-3 sm:grid-cols-[1fr_180px_auto] sm:items-end"><label><span className="text-xs font-semibold text-muted">Material (obligatorio)</span><select name="materialId" required value={row.materialId} onChange={(event)=>setRows(current=>current.map((item,itemIndex)=>itemIndex===index?{...item,materialId:event.target.value}:item))} className={fieldClass}><option value="" disabled>Selecciona un material</option>{materials.map(material=><option key={material.id} value={material.id}>{material.name}</option>)}</select></label><label><span className="text-xs font-semibold text-muted">Cantidad ({selected ? unitLabels[selected.unit] : "unidad"}) (obligatoria)</span><input name="materialQuantity" type="number" inputMode="decimal" min="0.001" step="0.001" required value={row.quantity} onChange={(event)=>setRows(current=>current.map((item,itemIndex)=>itemIndex===index?{...item,quantity:event.target.value === "" ? "" : Number(event.target.value)}:item))} className={fieldClass}/></label><button type="button" disabled={rows.length===1} onClick={()=>setRows(current=>current.filter((_,itemIndex)=>itemIndex!==index))} className="h-11 rounded-lg border border-line px-3 text-xs font-semibold text-red-600 disabled:opacity-30">Quitar</button></div>;
           })}</div><button type="button" onClick={()=>setRows(current=>[...current,{materialId:materials[0]?.id??"",quantity:""}])} className="mt-3 text-sm font-semibold text-brand-700">+ Agregar otro material</button></div>
-          <div className="grid gap-5 md:grid-cols-3">
-            <label><FieldLabel required help="Equipo usado para calcular máquina, energía y capacidad.">Impresora de referencia</FieldLabel><select name="printerId" required value={printerId} onChange={(event)=>setPrinterId(event.target.value)} className={fieldClass}><option value="" disabled>Selecciona una impresora</option>{printers.map(printer=><option key={printer.id} value={printer.id}>{printer.name}</option>)}</select></label>
-            <label><FieldLabel required help="Tiempo estimado que la impresora permanecerá ocupada. Usa 0 si no aplica.">Tiempo de impresión (minutos)</FieldLabel><input name="machineMinutes" type="number" inputMode="numeric" min="0" step="1" required value={machineMinutes} onChange={(event)=>setMachineMinutes(event.target.value === "" ? "" : Number(event.target.value))} className={fieldClass}/></label>
-            <label><FieldLabel required help="Preparación, soportes, acabados y empaque. Usa 0 si no aplica.">Trabajo manual (minutos)</FieldLabel><input name="laborMinutes" type="number" inputMode="numeric" min="0" step="1" required value={laborMinutes} onChange={(event)=>setLaborMinutes(event.target.value === "" ? "" : Number(event.target.value))} className={fieldClass}/></label>
+          <div className="grid gap-5 md:grid-cols-3 md:gap-y-0">
+            <label className="md:row-span-3 md:grid md:grid-rows-subgrid"><FieldLabel required help="Equipo usado para calcular máquina, energía y capacidad.">Impresora de referencia</FieldLabel><select name="printerId" required value={printerId} onChange={(event)=>setPrinterId(event.target.value)} className={fieldClass}><option value="" disabled>Selecciona una impresora</option>{printers.map(printer=><option key={printer.id} value={printer.id}>{printer.name}</option>)}</select></label>
+            <MachineTimeField minutes={String(machineMinutes)} unit={machineTimeUnit} onChange={(minutes, unit) => { setMachineMinutes(minutes === "" ? "" : Number(minutes)); setMachineTimeUnit(unit); }} className={fieldClass} containerClassName="md:row-span-3 md:grid md:grid-rows-subgrid" />
+            <label className="md:row-span-3 md:grid md:grid-rows-subgrid"><FieldLabel required help="Preparación, soportes, acabados y empaque. Usa 0 si no aplica.">Trabajo manual (minutos)</FieldLabel><input name="laborMinutes" type="number" inputMode="numeric" min="0" step="1" required value={laborMinutes} onChange={(event)=>setLaborMinutes(event.target.value === "" ? "" : Number(event.target.value))} className={fieldClass}/></label>
           </div>
         </div>
       </ProductSection>
@@ -329,14 +338,15 @@ export function ProductForm({ business, initialValues, materials, printers, cate
           <label><FieldLabel required help="Utilidad deseada como porcentaje del precio final.">Margen objetivo (%)</FieldLabel><input name="marginPercent" type="number" inputMode="decimal" min="0" max="99.99" step="0.01" required value={margin} onChange={(event)=>setMargin(event.target.value === "" ? "" : Number(event.target.value))} className={fieldClass}/></label>
         </div>
         <div className="border-t border-line bg-brand-50/50 px-6 py-6">
-          <h3 className="font-semibold text-ink">Vista previa del precio por unidad</h3>
-          {displayPreview ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><p className="text-sm text-muted">Material <strong className="block text-ink">{money(displayPreview.materialCostCents)}</strong></p><p className="text-sm text-muted">Máquina y energía <strong className="block text-ink">{money(displayPreview.machineCostCents+displayPreview.electricityCostCents)}</strong></p><p className="text-sm text-muted">Trabajo y adicionales <strong className="block text-ink">{money(displayPreview.laborCostCents+displayPreview.additionalCostCents)}</strong></p><p className="text-sm text-muted">Precio público desde <strong className="block text-xl text-brand-800">{money(displayPreview.suggestedPriceCents)}</strong></p></div> : <p className="mt-3 text-sm text-muted">{guide.priceHelp}</p>}
+          <h3 className="font-semibold text-ink">Vista previa del precio sugerido por unidad</h3>
+          <ManualPriceField value={manualPrice} onChange={setManualPrice} currency={business.currencyCode} className={fieldClass} disabled={pending} />
+          {displayPreview ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4"><p className="text-sm text-muted">Material <strong className="block text-ink">{money(displayPreview.materialCostCents)}</strong></p><p className="text-sm text-muted">Máquina y energía <strong className="block text-ink">{money(displayPreview.machineCostCents+displayPreview.electricityCostCents)}</strong></p><p className="text-sm text-muted">Trabajo y adicionales <strong className="block text-ink">{money(displayPreview.laborCostCents+displayPreview.additionalCostCents)}</strong></p><p className="text-sm text-muted">Precio sugerido desde <strong className="block text-xl text-brand-800">{money(displayPreview.suggestedPriceCents)}</strong></p></div> : <p className="mt-3 text-sm text-muted">{guide.priceHelp}</p>}
         </div>
       </ProductSection>
 
       <div aria-live="polite" className="min-h-6">{pending && uploadProgress ? <p role="status" className="text-sm font-medium text-brand-700">{uploadProgress}</p> : state.message ? <p role={state.status === "error" ? "alert" : "status"} className={`rounded-xl px-4 py-3 text-sm font-medium ${state.status==="success"?"bg-emerald-50 text-emerald-700":"bg-red-50 text-red-700"}`}>{state.message}</p> : null}</div>
       <div className="product-save-bar sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 -mx-1 rounded-2xl border border-line bg-surface/95 p-3 shadow-lg backdrop-blur-xl lg:bottom-4">
-        <div className="mb-2 flex items-baseline justify-between gap-3 text-sm"><span className="text-muted">Precio público desde</span><strong className="text-lg text-brand-800">{displayPreview ? money(displayPreview.suggestedPriceCents) : "$0.00"}</strong></div>
+        <div className="mb-2 flex items-baseline justify-between gap-3 text-sm"><span className="text-muted">Precio público desde{manualPrice ? " (manual)" : ""}</span><strong className="text-lg text-brand-800">{publicPriceCents !== null ? money(publicPriceCents) : manualPrice ? "Revisa el precio manual" : "$0.00"}</strong></div>
         <p id={saveHelpId} className="mb-3 text-xs leading-5 text-muted">{saveHelp} {guide.next && <a href={`#${guide.next.id}`} onClick={() => revealSection(guide.next!.id)} className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline underline-offset-4">Ir a {guide.next.label.toLowerCase()}</a>}{!guide.next && !information.publicDescription.trim() && <a href="#informacion-producto" onClick={() => revealSection("informacion-producto")} className="inline-flex min-h-11 items-center font-semibold text-brand-800 underline underline-offset-4">Agregar descripción pública</a>}</p>
         <div className="grid grid-cols-2 gap-2"><button type="submit" name="intent" value="draft" aria-describedby={saveHelpId} disabled={pending||!hasProductionInputs} className="min-h-12 rounded-xl border border-line bg-surface px-3 py-3 text-sm font-bold text-brand-800 disabled:opacity-50">{pending?"Guardando…":"Guardar borrador"}</button><button type="submit" name="intent" value="publish" aria-describedby={saveHelpId} disabled={pending||!preview||!hasProductionInputs} className="min-h-12 rounded-xl bg-brand-950 px-3 py-3 text-sm font-bold text-white disabled:opacity-50">{pending?"Publicando…":"Guardar y publicar"}</button></div>
       </div>
