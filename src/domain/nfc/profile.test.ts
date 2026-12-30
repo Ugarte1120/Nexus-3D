@@ -25,12 +25,15 @@ describe("NFC profile helpers", () => {
       tagline: "Diseño & fabricación",
       whatsapp: "525512345678",
       phone: "+525512345678",
+      secondaryPhone: "+525599887766",
       address: "Av. Reforma 1, CDMX",
       imageUrl: "https://ugarte1120.github.io/Nexus-3D/nfc/taller/card.webp",
     });
     expect(html).toContain("Taller &lt;Nexus&gt;");
     expect(html).toContain('href="https://wa.me/525512345678"');
     expect(html).toContain('href="tel:+525512345678"');
+    expect(html).toContain('href="tel:+525599887766"');
+    expect(html).toContain("Teléfono adicional");
     expect(html).toContain("google.com/maps/search/");
     expect(html).toContain("viewport-fit=cover");
     expect(html).toContain("card.webp");

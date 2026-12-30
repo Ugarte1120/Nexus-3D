@@ -48,7 +48,7 @@ function elementWith(root: ReactNode, predicate: (element: { type: unknown; prop
 function renderForm() {
   mocks.stateIndex = 0;
   mocks.refIndex = 0;
-  return NfcProfileForm({ pagesBaseUrl: "https://ugarte1120.github.io/Nexus-3D/nfc", initialValues: { name: "", slug: "", tagline: "", whatsapp: "", phone: "", address: "" } });
+  return NfcProfileForm({ pagesBaseUrl: "https://ugarte1120.github.io/Nexus-3D/nfc", initialValues: { name: "", slug: "", tagline: "", whatsapp: "", phone: "", secondaryPhone: "", address: "" } });
 }
 
 beforeEach(() => { mocks.state = []; mocks.stateIndex = 0; mocks.refs = []; mocks.refIndex = 0; mocks.effects = []; });
@@ -63,7 +63,7 @@ describe("NFC profile form live preview", () => {
 
     tree = renderForm();
     const previewName = elementWith(tree, element => element.type === "h3");
-    const submit = elementWith(tree, element => element.type === "button");
+    const submit = elementWith(tree, element => element.type === "button" && String(element.props.children).includes("Crear y publicar"));
     expect(previewName?.props.children).toBe("Albus");
     expect(submit?.props.disabled).toBe(false);
   });
@@ -72,8 +72,18 @@ describe("NFC profile form live preview", () => {
     const tree = renderForm() as { props: { children: ReactNode[] } };
     const children = tree.props.children;
     const previewIndex = children.findIndex(child => isValidElement(child) && child.type === "aside");
-    const actionsIndex = children.findIndex(child => elementWith(child, element => element.type === "button") !== null);
+    const actionsIndex = children.findIndex(child => elementWith(child, element => element.type === "button" && String(element.props.children).includes("Crear y publicar")) !== null);
     expect(previewIndex).toBeGreaterThan(-1);
     expect(actionsIndex).toBeGreaterThan(previewIndex);
+  });
+
+  it("reveals the additional phone input only after its button is pressed", () => {
+    let tree = renderForm();
+    expect(elementWith(tree, element => element.type === "input" && element.props.name === "secondaryPhone")).toBeNull();
+    const addButton = elementWith(tree, element => element.type === "button" && String(element.props.children).includes("Agregar teléfono adicional"));
+    expect(addButton).not.toBeNull();
+    (addButton!.props.onClick as () => void)();
+    tree = renderForm();
+    expect(elementWith(tree, element => element.type === "input" && element.props.name === "secondaryPhone")).not.toBeNull();
   });
 });

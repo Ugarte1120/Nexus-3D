@@ -30,6 +30,7 @@ export async function saveNfcProfile(_previous: NfcProfileState, form: FormData)
   const tagline = text(form, "tagline");
   const rawWhatsapp = text(form, "whatsapp");
   const rawPhone = text(form, "phone");
+  const rawSecondaryPhone = text(form, "secondaryPhone");
   const address = text(form, "address");
   const profileId = text(form, "profileId");
 
@@ -39,9 +40,11 @@ export async function saveNfcProfile(_previous: NfcProfileState, form: FormData)
   if (/^https?:\/\//i.test(address) && !googleMapsShareUrl(address)) return { status: "error", message: "Pega un enlace HTTPS válido de Google Maps o escribe la dirección." };
   const whatsapp = rawWhatsapp ? normalizeNfcPhone(rawWhatsapp, "whatsapp") : null;
   const phone = rawPhone ? normalizeNfcPhone(rawPhone, "phone") : null;
+  const secondaryPhone = rawSecondaryPhone ? normalizeNfcPhone(rawSecondaryPhone, "phone") : null;
   if (rawWhatsapp && !whatsapp) return { status: "error", message: "WhatsApp debe incluir el código de país y tener entre 8 y 15 dígitos." };
   if (rawPhone && !phone) return { status: "error", message: "El teléfono debe tener entre 7 y 15 dígitos." };
-  if (!whatsapp && !phone && !address) return { status: "error", message: "Agrega al menos una forma de contacto." };
+  if (rawSecondaryPhone && !secondaryPhone) return { status: "error", message: "El teléfono adicional debe tener entre 7 y 15 dígitos." };
+  if (!whatsapp && !phone && !secondaryPhone && !address) return { status: "error", message: "Agrega al menos una forma de contacto." };
 
   const file = form.get("image");
   let upload: { bytes: Uint8Array; extension: string } | undefined;
@@ -67,13 +70,13 @@ export async function saveNfcProfile(_previous: NfcProfileState, form: FormData)
 
     const requestedImagePath = upload ? `card.${upload.extension}` : text(form, "removeImage") === "true" ? null : current?.imagePath ?? null;
     const saved = current
-      ? await prisma.nfcProfile.update({ where: { id: current.id }, data: { name, tagline: tagline || null, whatsapp, phone, address: address || null, publishedAt: null } })
-      : await prisma.nfcProfile.create({ data: { businessId: actor.businessId, name, slug, tagline: tagline || null, whatsapp, phone, address: address || null } });
+      ? await prisma.nfcProfile.update({ where: { id: current.id }, data: { name, tagline: tagline || null, whatsapp, phone, secondaryPhone, address: address || null, publishedAt: null } })
+      : await prisma.nfcProfile.create({ data: { businessId: actor.businessId, name, slug, tagline: tagline || null, whatsapp, phone, secondaryPhone, address: address || null } });
 
     const imageUrl = requestedImagePath ? nfcPublicUrl(saved.slug) + requestedImagePath : null;
     const published = await publishNfcProfile({
       name: saved.name, slug: saved.slug, tagline: saved.tagline, whatsapp: saved.whatsapp,
-      phone: saved.phone, address: saved.address, imageUrl,
+      phone: saved.phone, secondaryPhone: saved.secondaryPhone, address: saved.address, imageUrl,
     }, upload);
     await prisma.nfcProfile.update({ where: { id: saved.id }, data: { imagePath: published.imagePath ? published.imagePath.split("/").at(-1)! : null, publishedAt: new Date() } });
     publishedId = saved.id;
@@ -95,7 +98,7 @@ export async function republishNfcProfile(profileId: string): Promise<NfcProfile
   if (!profile) return { status: "error", message: "El perfil ya no existe." };
   try {
     const imageUrl = profile.imagePath ? nfcPublicUrl(profile.slug) + profile.imagePath : null;
-    await publishNfcProfile({ name: profile.name, slug: profile.slug, tagline: profile.tagline, whatsapp: profile.whatsapp, phone: profile.phone, address: profile.address, imageUrl });
+    await publishNfcProfile({ name: profile.name, slug: profile.slug, tagline: profile.tagline, whatsapp: profile.whatsapp, phone: profile.phone, secondaryPhone: profile.secondaryPhone, address: profile.address, imageUrl });
     await getPrisma().nfcProfile.update({ where: { id: profile.id }, data: { publishedAt: new Date() } });
     revalidatePath("/paginas-nfc");
     return { status: "success", message: "Página publicada correctamente.", url: nfcPublicUrl(profile.slug) };

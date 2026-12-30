@@ -45,7 +45,7 @@ environment file. The token is only read by server-side code.
 ## Page behavior and privacy
 
 - Create and edit profiles from **Páginas NFC** in the Nexus dashboard.
-- WhatsApp, telephone, address, and a short tagline are optional; at least one
+- WhatsApp, one or two telephone numbers, address, and a short tagline are optional; at least one
   contact method or address is required.
 - The address field accepts either plain address text or a Google Maps share URL.
   Nexus validates HTTPS Google Maps domains and links directly to shared locations.

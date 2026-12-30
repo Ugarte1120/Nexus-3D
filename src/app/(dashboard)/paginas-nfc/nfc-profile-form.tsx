@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { startTransition, useActionState, useEffect, useState } from "react";
-import { ArrowUpRight, LoaderCircle, MapPin, MessageCircle, Phone, Smartphone } from "lucide-react";
+import { ArrowUpRight, LoaderCircle, MapPin, MessageCircle, Phone, Plus, Smartphone, X } from "lucide-react";
 import { saveNfcProfile, type NfcProfileState } from "./actions";
 import { addressPreviewText, resolveNfcSlug, sanitizeNfcPhoneInput, slugifyNfcName } from "@/domain/nfc/profile";
 import { parseNfcProfileDraft, type NfcProfileDraft } from "@/domain/nfc/draft";
@@ -16,6 +16,7 @@ export type NfcProfileFormValues = {
   tagline: string;
   whatsapp: string;
   phone: string;
+  secondaryPhone: string;
   address: string;
   imageUrl?: string | null;
 };
@@ -28,13 +29,14 @@ export function NfcProfileForm({ initialValues, pagesBaseUrl }: { initialValues:
   const draftKey = initialValues.id ?? "new";
   const [formValues, setFormValues] = useState<NfcProfileDraft>(() => ({
     name: initialValues.name, slug: initialValues.slug, customSlug: Boolean(initialValues.id),
-    tagline: initialValues.tagline, whatsapp: initialValues.whatsapp, phone: initialValues.phone,
+    tagline: initialValues.tagline, whatsapp: initialValues.whatsapp, phone: initialValues.phone, secondaryPhone: initialValues.secondaryPhone,
     address: initialValues.address, removeImage: false,
   }));
   const [hasEdited, setHasEdited] = useState(false);
   const values = formValues;
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [localImageUrl, setLocalImageUrl] = useState<string | null>(null);
+  const [secondaryPhoneExpanded, setSecondaryPhoneExpanded] = useState(Boolean(initialValues.secondaryPhone));
 
   useEffect(() => {
     setDashboardRefreshPaused(true);
@@ -64,7 +66,7 @@ export function NfcProfileForm({ initialValues, pagesBaseUrl }: { initialValues:
     updateValues({ name: nextName, slug: values.customSlug && values.slug ? values.slug : slugifyNfcName(nextName) });
   }
 
-  function updateText(field: "tagline" | "whatsapp" | "phone" | "address") {
+  function updateText(field: "tagline" | "whatsapp" | "phone" | "secondaryPhone" | "address") {
     return (event: React.FormEvent<HTMLInputElement>) => {
       const value = event.currentTarget.value;
       updateValues({ [field]: field === "whatsapp" || field === "phone" ? sanitizeNfcPhoneInput(value) : value });
@@ -101,6 +103,10 @@ export function NfcProfileForm({ initialValues, pagesBaseUrl }: { initialValues:
         <label className="text-sm font-semibold text-ink">Teléfono <span className="font-normal text-muted">(opcional)</span>
           <input name="phone" type="tel" inputMode="numeric" value={values.phone} onInput={updateText("phone")} onChange={updateText("phone")} maxLength={40} className={fieldClass} placeholder="+52 55 1234 5678" />
         </label>
+        {secondaryPhoneExpanded || values.secondaryPhone ? <label className="text-sm font-semibold text-ink sm:col-span-2">Teléfono adicional <span className="font-normal text-muted">(opcional)</span>
+          <input name="secondaryPhone" type="tel" inputMode="numeric" value={values.secondaryPhone} onInput={updateText("secondaryPhone")} onChange={updateText("secondaryPhone")} maxLength={40} className={fieldClass} placeholder="+52 55 1234 5678" />
+          {!values.secondaryPhone && <button type="button" onClick={() => setSecondaryPhoneExpanded(false)} className="mt-2 inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-muted hover:text-ink"><X aria-hidden="true" className="size-3.5" /> Ocultar campo</button>}
+        </label> : <button type="button" onClick={() => setSecondaryPhoneExpanded(true)} className="inline-flex min-h-11 items-center justify-center gap-2 self-end rounded-xl border border-line bg-surface px-3.5 text-sm font-semibold text-brand-800 transition hover:bg-canvas sm:col-span-2 sm:justify-self-start"><Plus aria-hidden="true" className="size-4" /> Agregar teléfono adicional</button>}
         <label className="text-sm font-semibold text-ink sm:col-span-2">Dirección o enlace de Google Maps <span className="font-normal text-muted">(opcional)</span>
           <input name="address" value={values.address} onInput={updateText("address")} onChange={updateText("address")} maxLength={2048} className={fieldClass} placeholder="Escribe una dirección o pega el vínculo compartido de Maps" />
           <span className="mt-1.5 block text-xs font-normal leading-5 text-muted">En Google Maps: abre el lugar, toca Compartir y copia el vínculo. Nexus lo abrirá directamente en “Cómo llegar”.</span>
@@ -127,6 +133,7 @@ export function NfcProfileForm({ initialValues, pagesBaseUrl }: { initialValues:
             <div className="space-y-2 px-3 pb-4">
               {values.whatsapp && <PreviewAction icon={<MessageCircle aria-hidden="true" className="size-4" />} title="WhatsApp" detail="Escríbeme directamente" primary />}
               {values.phone && <PreviewAction icon={<Phone aria-hidden="true" className="size-4" />} title="Llamar" detail={values.phone} />}
+              {values.secondaryPhone && <PreviewAction icon={<Phone aria-hidden="true" className="size-4" />} title="Teléfono adicional" detail={values.secondaryPhone} />}
               {values.address && <PreviewAction icon={<MapPin aria-hidden="true" className="size-4" />} title="Cómo llegar" detail={addressPreviewText(values.address)} />}
               {!values.whatsapp && !values.phone && !values.address && <p className="py-3 text-center text-xs text-[#52616d]">Agrega un dato de contacto para mostrar botones aquí.</p>}
             </div>

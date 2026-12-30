@@ -3,7 +3,7 @@ import { parseNfcProfileDraft, type NfcProfileDraft } from "./draft";
 
 const draft: NfcProfileDraft = {
   name: "Taller Nexus", slug: "taller-nexus", customSlug: false,
-  tagline: "Impresión 3D", whatsapp: "+52 55 1234 5678", phone: "", address: "CDMX", removeImage: false,
+  tagline: "Impresión 3D", whatsapp: "+52 55 1234 5678", phone: "", secondaryPhone: "", address: "CDMX", removeImage: false,
 };
 
 describe("NFC profile draft", () => {

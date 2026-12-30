@@ -19,7 +19,7 @@ afterEach(() => {
 describe("NFC draft storage", () => {
   it("persists edits without synchronously dispatching a store update", () => {
     vi.stubGlobal("window", { sessionStorage: storage, dispatchEvent });
-    const draft = { name: "Albus", slug: "albus", customSlug: false, tagline: "", whatsapp: "", phone: "", address: "", removeImage: false };
+    const draft = { name: "Albus", slug: "albus", customSlug: false, tagline: "", whatsapp: "", phone: "", secondaryPhone: "", address: "", removeImage: false };
     saveNfcDraft("new", draft);
     expect(storage.entries.get("nexus:nfc-profile-draft:new")).toBe(JSON.stringify(draft));
     expect(dispatchEvent).not.toHaveBeenCalled();
