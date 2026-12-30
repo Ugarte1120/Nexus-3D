@@ -62,6 +62,8 @@ Runtime-ready copies of selected brand assets live in `public/brand/`.
   with Vercel without sending product file bodies through Server Actions.
 - Public customer catalog at `/productos` with product detail pages, "price from"
   messaging, and quote requests that flow into the internal quotations module.
+- Mobile-first NFC contact pages managed from `/paginas-nfc`, including optional
+  image uploads and automatic publication to the configured GitHub Pages repository.
 
 ### Pending-count rules
 
@@ -88,4 +90,6 @@ The [image upload guide](docs/product-image-uploads.md) covers Storage permissio
 retries, cleanup, and the Vercel-compatible upload contract.
 The [quotation workflow guide](docs/quotation-workflow.md) covers prospect review,
 editable proposals, Nexus-branded PDFs, customer acceptance and migration activation.
+The [NFC pages guide](docs/nfc-pages.md) covers GitHub token permissions, deployment
+configuration, page URLs, and public contact information.
 # Nexus-3D

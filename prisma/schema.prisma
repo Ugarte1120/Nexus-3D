@@ -130,6 +130,7 @@ model Business {
   orders                   Order[]
   expenses                 Expense[]
   quoteRequests            QuoteRequest[]
+  nfcProfiles              NfcProfile[]
   users                    UserProfile[]
   imageUploads             ProductImageUpload[]
 
@@ -554,6 +555,26 @@ model QuoteRequestItem {
   @@unique([requestId, productId])
   @@index([productId])
   @@map("quote_request_items")
+}
+
+model NfcProfile {
+  id          String    @id @default(uuid()) @db.Uuid
+  businessId  String    @db.Uuid
+  name        String    @db.VarChar(120)
+  slug        String    @db.VarChar(80)
+  tagline     String?   @db.VarChar(140)
+  whatsapp    String?   @db.VarChar(20)
+  phone       String?   @db.VarChar(40)
+  address     String?   @db.VarChar(2048)
+  imagePath   String?   @db.VarChar(180)
+  publishedAt DateTime? @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @db.Timestamptz(3)
+  business    Business  @relation(fields: [businessId], references: [id], onDelete: Cascade)
+
+  @@unique([businessId, slug])
+  @@index([businessId, createdAt])
+  @@map("nfc_profiles")
 }
 
 model RequestRateLimit {

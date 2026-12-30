@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useTransition } from "react";
-import { useRouter } from "next/navigation";
-import { startDashboardRefresh } from "@/lib/dashboard-refresh";
+import { usePathname, useRouter } from "next/navigation";
+import { setDashboardRefreshPaused, shouldPauseDashboardRefresh, startDashboardRefresh } from "@/lib/dashboard-refresh";
 
 export function DashboardRefresh() {
   const router = useRouter();
+  const pathname = usePathname();
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
+    const editingNfcProfile = shouldPauseDashboardRefresh(pathname);
+    setDashboardRefreshPaused(editingNfcProfile);
+    if (editingNfcProfile) return;
     if (pending) return;
     return startDashboardRefresh(() => startTransition(() => router.refresh()), document);
-  }, [router, pending, startTransition]);
+  }, [pathname, router, pending, startTransition]);
 
   return null;
 }
