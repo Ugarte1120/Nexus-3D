@@ -6,6 +6,7 @@ import { getPrisma } from "@/db/client";
 import { googleMapsShareUrl, MAX_NFC_IMAGE_BYTES, normalizeNfcPhone } from "@/domain/nfc/profile";
 import { requireAdministrator } from "@/lib/auth/require-authenticated-user";
 import { nfcPublicUrl, publishNfcProfile, removeNfcProfileFromPages } from "@/lib/nfc/github-pages";
+import { resolveGoogleMapsDestination } from "@/lib/nfc/google-maps";
 
 export type NfcProfileState = { status?: "error" | "success"; message?: string; url?: string };
 
@@ -45,6 +46,7 @@ export async function saveNfcProfile(_previous: NfcProfileState, form: FormData)
   if (rawPhone && !phone) return { status: "error", message: "El teléfono debe tener entre 7 y 15 dígitos." };
   if (rawSecondaryPhone && !secondaryPhone) return { status: "error", message: "El teléfono adicional debe tener entre 7 y 15 dígitos." };
   if (!whatsapp && !phone && !secondaryPhone && !address) return { status: "error", message: "Agrega al menos una forma de contacto." };
+  const mapUrl = /^https:\/\//i.test(address) ? await resolveGoogleMapsDestination(address) : null;
 
   const file = form.get("image");
   let upload: { bytes: Uint8Array; extension: string } | undefined;
@@ -70,13 +72,13 @@ export async function saveNfcProfile(_previous: NfcProfileState, form: FormData)
 
     const requestedImagePath = upload ? `card.${upload.extension}` : text(form, "removeImage") === "true" ? null : current?.imagePath ?? null;
     const saved = current
-      ? await prisma.nfcProfile.update({ where: { id: current.id }, data: { name, tagline: tagline || null, whatsapp, phone, secondaryPhone, address: address || null, publishedAt: null } })
-      : await prisma.nfcProfile.create({ data: { businessId: actor.businessId, name, slug, tagline: tagline || null, whatsapp, phone, secondaryPhone, address: address || null } });
+      ? await prisma.nfcProfile.update({ where: { id: current.id }, data: { name, tagline: tagline || null, whatsapp, phone, secondaryPhone, address: address || null, mapUrl, publishedAt: null } })
+      : await prisma.nfcProfile.create({ data: { businessId: actor.businessId, name, slug, tagline: tagline || null, whatsapp, phone, secondaryPhone, address: address || null, mapUrl } });
 
     const imageUrl = requestedImagePath ? nfcPublicUrl(saved.slug) + requestedImagePath : null;
     const published = await publishNfcProfile({
       name: saved.name, slug: saved.slug, tagline: saved.tagline, whatsapp: saved.whatsapp,
-      phone: saved.phone, secondaryPhone: saved.secondaryPhone, address: saved.address, imageUrl,
+      phone: saved.phone, secondaryPhone: saved.secondaryPhone, address: saved.address, mapUrl: saved.mapUrl, imageUrl,
     }, upload);
     await prisma.nfcProfile.update({ where: { id: saved.id }, data: { imagePath: published.imagePath ? published.imagePath.split("/").at(-1)! : null, publishedAt: new Date() } });
     publishedId = saved.id;
@@ -97,9 +99,12 @@ export async function republishNfcProfile(profileId: string): Promise<NfcProfile
   const profile = await getPrisma().nfcProfile.findFirst({ where: { id: profileId, businessId: actor.businessId } });
   if (!profile) return { status: "error", message: "El perfil ya no existe." };
   try {
+    const mapUrl = profile.mapUrl ?? (profile.address && /^https:\/\//i.test(profile.address)
+      ? await resolveGoogleMapsDestination(profile.address)
+      : null);
     const imageUrl = profile.imagePath ? nfcPublicUrl(profile.slug) + profile.imagePath : null;
-    await publishNfcProfile({ name: profile.name, slug: profile.slug, tagline: profile.tagline, whatsapp: profile.whatsapp, phone: profile.phone, secondaryPhone: profile.secondaryPhone, address: profile.address, imageUrl });
-    await getPrisma().nfcProfile.update({ where: { id: profile.id }, data: { publishedAt: new Date() } });
+    await publishNfcProfile({ name: profile.name, slug: profile.slug, tagline: profile.tagline, whatsapp: profile.whatsapp, phone: profile.phone, secondaryPhone: profile.secondaryPhone, address: profile.address, mapUrl, imageUrl });
+    await getPrisma().nfcProfile.update({ where: { id: profile.id }, data: { mapUrl, publishedAt: new Date() } });
     revalidatePath("/paginas-nfc");
     return { status: "success", message: "Página publicada correctamente.", url: nfcPublicUrl(profile.slug) };
   } catch (error) {

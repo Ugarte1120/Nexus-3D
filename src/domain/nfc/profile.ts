@@ -7,6 +7,7 @@ export type NfcProfileContent = {
   phone?: string | null;
   secondaryPhone?: string | null;
   address?: string | null;
+  mapUrl?: string | null;
   imageUrl?: string | null;
 };
 
@@ -52,6 +53,23 @@ export function googleMapsShareUrl(value: string | null | undefined) {
   }
 }
 
+export function googleMapsCoordinatePinUrl(value: string | null | undefined) {
+  if (!value) return null;
+  try {
+    const url = new URL(value);
+    if (!googleMapsShareUrl(url.toString())) return null;
+    const center = url.pathname.match(/\/maps\/place\/\/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,|\/|$)/i)
+      ?? url.pathname.match(/\/maps\/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)(?:,|\/|$)/i);
+    if (!center) return null;
+    const pinUrl = new URL("https://www.google.com/maps/search/");
+    pinUrl.searchParams.set("api", "1");
+    pinUrl.searchParams.set("query", `${center[1]},${center[2]}`);
+    return pinUrl.toString();
+  } catch {
+    return null;
+  }
+}
+
 export function addressPreviewText(value: string) {
   return googleMapsShareUrl(value) ? "Ubicación compartida de Google Maps" : value;
 }
@@ -81,12 +99,14 @@ export function renderNfcHtml(profile: NfcProfileContent) {
   const whatsappDigits = profile.whatsapp?.replace(/\D/g, "") ?? "";
   const phoneDigits = profile.phone?.replace(/\D/g, "") ?? "";
   const secondaryPhoneDigits = profile.secondaryPhone?.replace(/\D/g, "") ?? "";
-  const mapUrl = rawAddress ? googleMapsShareUrl(rawAddress) ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawAddress)}` : null;
+  const mapUrl = rawAddress
+    ? googleMapsShareUrl(profile.mapUrl) ?? googleMapsCoordinatePinUrl(rawAddress) ?? googleMapsShareUrl(rawAddress) ?? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(rawAddress)}`
+    : null;
   const buttons = [
     whatsappDigits ? `<a class="action action-primary" href="https://wa.me/${whatsappDigits}" aria-label="Escribir por WhatsApp"><span class="icon">${whatsappIcon}</span><span><strong>WhatsApp</strong><small>Escríbeme directamente</small></span><span class="arrow" aria-hidden="true">↗</span></a>` : "",
     phoneDigits ? `<a class="action" href="tel:${profile.phone!.startsWith("+") ? "+" : ""}${phoneDigits}" aria-label="Llamar por teléfono"><span class="icon">${phoneIcon}</span><span><strong>Llamar</strong><small>${escapeHtml(profile.phone!)}</small></span><span class="arrow" aria-hidden="true">↗</span></a>` : "",
     secondaryPhoneDigits ? `<a class="action" href="tel:${profile.secondaryPhone!.startsWith("+") ? "+" : ""}${secondaryPhoneDigits}" aria-label="Llamar al teléfono adicional"><span class="icon">${phoneIcon}</span><span><strong>Teléfono adicional</strong><small>${escapeHtml(profile.secondaryPhone!)}</small></span><span class="arrow" aria-hidden="true">↗</span></a>` : "",
-    address && mapUrl ? `<a class="action" href="${mapUrl}" target="_blank" rel="noopener noreferrer" aria-label="Abrir dirección en mapas"><span class="icon">${pinIcon}</span><span><strong>Cómo llegar</strong><small>${address}</small></span><span class="arrow" aria-hidden="true">↗</span></a>` : "",
+    address && mapUrl ? `<a class="action" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer" aria-label="Abrir dirección en mapas"><span class="icon">${pinIcon}</span><span><strong>Cómo llegar</strong><small>${address}</small></span><span class="arrow" aria-hidden="true">↗</span></a>` : "",
   ].filter(Boolean).join("\n");
   const photo = imageUrl
     ? `<img class="portrait" src="${escapeHtml(imageUrl)}" alt="Imagen de ${name}" />`

@@ -49,6 +49,7 @@ environment file. The token is only read by server-side code.
   contact method or address is required.
 - The address field accepts either plain address text or a Google Maps share URL.
   Nexus validates HTTPS Google Maps domains and links directly to shared locations.
+  Map-center-only links are resolved to a coordinate search URL so Maps drops a pin.
 - JPG, PNG, and WebP images up to 2 MiB are supported. Nexus validates the file
   signature before publishing it.
 - Profile slugs stay fixed after creation so programmed NFC tags keep working.

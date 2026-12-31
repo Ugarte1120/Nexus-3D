@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { googleMapsShareUrl, normalizeNfcPhone, renderNfcHtml, resolveNfcSlug, sanitizeNfcPhoneInput, slugifyNfcName } from "./profile";
+import { googleMapsCoordinatePinUrl, googleMapsShareUrl, normalizeNfcPhone, renderNfcHtml, resolveNfcSlug, sanitizeNfcPhoneInput, slugifyNfcName } from "./profile";
 
 describe("NFC profile helpers", () => {
   it("creates readable stable slugs from Spanish names", () => {
@@ -57,5 +57,17 @@ describe("NFC profile helpers", () => {
     expect(googleMapsShareUrl("http://maps.app.goo.gl/abc")).toBeNull();
     expect(googleMapsShareUrl("https://maps.app.goo.gl.evil.test/abc")).toBeNull();
     expect(googleMapsShareUrl("https://example.com/address")).toBeNull();
+  });
+
+  it("turns a Google Maps map-center link into a coordinate pin search", () => {
+    const mapCenter = "https://www.google.com/maps/place//@20.0391539,-99.3347149,17.5z/data=!18m1!1e1";
+    expect(googleMapsCoordinatePinUrl(mapCenter)).toBe("https://www.google.com/maps/search/?api=1&query=20.0391539%2C-99.3347149");
+    const html = renderNfcHtml({ name: "Nexus", address: mapCenter, mapUrl: googleMapsCoordinatePinUrl(mapCenter) });
+    expect(html).toContain('href="https://www.google.com/maps/search/?api=1&amp;query=20.0391539%2C-99.3347149"');
+  });
+
+  it("keeps a place-specific Maps link instead of replacing it with its viewport center", () => {
+    const place = "https://www.google.com/maps/place/Parque/@20.0391539,-99.3347149,17z/data=!3m1!1e3";
+    expect(googleMapsCoordinatePinUrl(place)).toBeNull();
   });
 });

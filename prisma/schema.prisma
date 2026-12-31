@@ -567,6 +567,7 @@ model NfcProfile {
   phone       String?   @db.VarChar(40)
   secondaryPhone String? @db.VarChar(40)
   address     String?   @db.VarChar(2048)
+  mapUrl      String?   @db.VarChar(2048)
   imagePath   String?   @db.VarChar(180)
   publishedAt DateTime? @db.Timestamptz(3)
   createdAt   DateTime  @default(now()) @db.Timestamptz(3)
